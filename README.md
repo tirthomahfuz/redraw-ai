@@ -1,36 +1,145 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ReDraw AI
 
-## Getting Started
+**A multimodal creative whiteboard combining drawing, voice commands, and AI-assisted refinement.**
 
-First, run the development server:
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss)
+![Fabric.js](https://img.shields.io/badge/Fabric.js-7-orange)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Overview
+
+ReDraw AI is an interactive creative workspace where users sketch ideas on a canvas while speaking natural instructions like *"make this cleaner"*, *"turn this into a castle"*, or *"add futuristic style"*.
+
+The system interprets both the drawing and the spoken command to refine the sketch, combining visual, voice, and gesture inputs into one seamless creative experience.
+
+## Why It Was Built
+
+Traditional creative tools treat drawing and commands as separate workflows. ReDraw AI demonstrates how multimodal interaction — combining drawing, voice, and gestures in real-time — can create a more intuitive and expressive creative process.
+
+## Features
+
+### Interactive Drawing Canvas
+- Full drawing environment powered by **Fabric.js**
+- Brush, eraser, adjustable size, color picker
+- Undo/redo, clear canvas, export as PNG
+- Zoom and pan controls
+- Responsive canvas scaling
+
+### Voice Commands
+- Real-time speech recognition via the **Web Speech API**
+- Live transcript display while speaking
+- Supports natural language commands like "make this cleaner" or "add detail"
+- Includes a fallback text input for browsers without speech support
+
+### AI Refinement
+- Interprets canvas content alongside a voice or text command
+- Returns structured, step-by-step refinement suggestions
+- Steps can be applied individually or all at once
+- Each result includes a confidence score
+- Architecture is designed for easy integration with **Gemini 2.5 Flash**
+
+### Gesture Drawing
+- Uses **MediaPipe Hands** to track hand position through a webcam
+- Maps the index finger tip to the brush cursor
+- Allows toggling between mouse drawing and gesture drawing
+- Shows a real-time visual indicator for tracked finger position
+
+### Before and After Comparison
+- Interactive slider to compare the original sketch with the refined version
+- Side-by-side view of what changed after AI refinement
+
+### Session History
+- Sketches are automatically saved to browser local storage
+- Thumbnail previews of each saved session
+- Reopening or deleting previous sketches is straightforward
+
+### Gallery
+- A collection of before-and-after example transformations
+- Each example includes an interactive comparison slider
+- Pre-built samples include a house-to-castle conversion, wireframe cleanup, and more
+
+## Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| **Next.js 16** | React framework with App Router |
+| **TypeScript** | Type-safe development |
+| **Tailwind CSS 4** | Utility-first styling |
+| **Fabric.js 7** | Canvas drawing engine |
+| **Web Speech API** | Voice recognition |
+| **MediaPipe Hands** | Gesture tracking |
+
+## Architecture
+
+```
+src/
+├── app/                    # Pages (Home, Studio, Gallery, About, FAQ)
+│   ├── page.tsx            # Home page
+│   ├── layout.tsx          # Root layout with Navbar/Footer
+│   ├── studio/             # Main creative workspace
+│   ├── gallery/            # Before/after examples
+│   ├── about/              # About multimodal creativity
+│   └── faq/                # FAQ accordion
+├── components/
+│   └── layout/             # Navbar, Footer
+├── hooks/                  # useCanvas, useVoice, useGesture, useHistory
+├── services/               # AI interpretation service
+├── lib/                    # Utilities (cn, debounce, etc.)
+├── types/                  # TypeScript interfaces
+└── globals.css             # Design system
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# Clone the repository
+git clone https://github.com/your-username/redraw-ai.git
+cd redraw-ai
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Install dependencies
+npm install
 
-## Learn More
+# Start development server
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open [http://localhost:3000](http://localhost:3000) to view the application.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | Description |
+|---|---|
+| `npm run dev` | Start development server |
+| `npm run build` | Production build |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint |
 
-## Deploy on Vercel
+## Screenshots
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+> Screenshots coming soon. Open the app locally to see the full experience.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Browser Support
+
+| Browser | Canvas | Voice | Gestures |
+|---|---|---|---|
+| Chrome | Supported | Supported | Supported |
+| Edge | Supported | Supported | Supported |
+| Safari | Supported | Partial | Supported |
+| Firefox | Supported | Not supported | Supported |
+
+## Roadmap
+
+See [docs/roadmap.md](docs/roadmap.md) for the full roadmap.
+
+**Next up:**
+- Real Gemini 2.5 Flash API integration
+- Touch and mobile drawing support
+- Layer system
+- Real-time collaboration
+
+## License
+
+MIT
