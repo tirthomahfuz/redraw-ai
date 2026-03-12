@@ -31,7 +31,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: 'Does it really use AI to generate images?',
-    answer: 'The current version uses a simulated AI pipeline that demonstrates how multimodal interpretation works. It categorizes voice commands and applies visual transformations (smoothing, color shifts, shadows) to the canvas. The architecture is designed to be easily connected to a real AI backend like Gemini 2.5 Flash for actual image generation in the future.',
+    answer: 'The current version uses a powerful AI pipeline powered by Gemini 2.5 Flash. It analyzes the visual structure of your sketch and your voice commands to generate precise refinement instructions.',
   },
   {
     question: 'Can I export my drawings?',
@@ -43,7 +43,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: 'Is my data stored anywhere?',
-    answer: 'No. All data stays in your browser. Sketches are saved to local storage on your device. No data is sent to any server. Voice recognition is processed locally by your browser\'s built-in speech API (though some browsers may send audio to their cloud services for processing).',
+    answer: 'Your sketches are saved locally on your device. When you use AI refinement, the sketch is sent to our secure backend API for processing by the AI model. No data is stored or used for training.',
   },
   {
     question: 'Can I use this on mobile?',

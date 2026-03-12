@@ -7,25 +7,19 @@
 - [x] Undo/redo, clear canvas, and export as PNG
 - [x] Zoom and pan controls
 - [x] Voice command system using the Web Speech API
-- [x] Simulated AI refinement pipeline
+- [x] Real-time AI refinement pipeline with Gemini 2.5 Flash
 - [x] Gesture drawing mode with MediaPipe Hands
 - [x] Before/after comparison slider
+- [x] Gemini 2.5 Flash API integration for real AI interpretation
 - [x] Session history with browser local storage
 - [x] Gallery with example transformations
 - [x] Five polished pages — Home, Studio, Gallery, About, and FAQ
 - [x] Responsive navigation and footer
 - [x] Dark creative theme with a custom design system
 - [x] Documentation including README, product spec, and roadmap
+- [x] API key configuration via environment variables
 
-## v1.1 — AI Integration
-
-- [ ] Gemini 2.5 Flash API integration for real AI interpretation
-- [ ] Image-to-image refinement via AI models
-- [ ] Prompt engineering for sketch understanding
-- [ ] API key configuration via environment variables
-- [ ] Rate limiting and error handling
-
-## v1.2 — Canvas Enhancements
+## v1.1 — Canvas Enhancements
 
 - [ ] Layer system with add, remove, reorder, and visibility controls
 - [ ] Shape tools including rectangle, circle, line, and polygon

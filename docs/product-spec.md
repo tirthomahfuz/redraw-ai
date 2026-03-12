@@ -35,13 +35,12 @@ ReDraw AI is a multimodal creative whiteboard that demonstrates how combining dr
 - Fallback: manual text input field
 - Automatic command dispatch on final transcript
 
-### AI Refinement (Simulated)
-- 7 command categories: clean, detail, castle, futuristic, color, building, character
-- Keyword-based classification with fallback to "clean"
-- Returns 4–5 structured steps per command
-- Each step: action, description, icon, applied status
-- Confidence scoring (75–95% simulated)
+### AI Refinement (Gemini 2.5 Flash)
+- Multimodal analysis of both sketch and voice/text command
+- Intelligent intent classification via LLM
+- Returns structured refinement steps adapted to the specific drawing
 - Visual transformations: stroke adjustment, opacity, shadow, color tint
+- Secure server-side processing with environment variable key management
 
 ### Gesture (MediaPipe Hands)
 - Single hand tracking (index finger tip)

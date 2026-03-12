@@ -46,7 +46,8 @@ export default function StudioPage() {
     if (before) setBeforeImage(before);
 
     try {
-      const result = await processCommand(text.trim());
+      if (!before) throw new Error('Failed to get canvas image');
+      const result = await processCommand(text.trim(), before);
       setAiResult(result);
     } catch (err) {
       console.error('AI processing error:', err);

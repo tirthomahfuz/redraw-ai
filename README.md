@@ -1,6 +1,6 @@
 # ReDraw AI
 
-**A multimodal creative whiteboard combining drawing, voice commands, and AI-assisted refinement.**
+**A multimodal creative whiteboard combining drawing, voice commands, and AI refinement.**
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
@@ -34,12 +34,11 @@ Traditional creative tools treat drawing and commands as separate workflows. ReD
 - Supports natural language commands like "make this cleaner" or "add detail"
 - Includes a fallback text input for browsers without speech support
 
-### AI Refinement
+- Powered by **Gemini 2.5 Flash** for intelligent visual interpretation
 - Interprets canvas content alongside a voice or text command
 - Returns structured, step-by-step refinement suggestions
 - Steps can be applied individually or all at once
 - Each result includes a confidence score
-- Architecture is designed for easy integration with **Gemini 2.5 Flash**
 
 ### Gesture Drawing
 - Uses **MediaPipe Hands** to track hand position through a webcam
@@ -135,7 +134,6 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 See [docs/roadmap.md](docs/roadmap.md) for the full roadmap.
 
 **Next up:**
-- Real Gemini 2.5 Flash API integration
 - Touch and mobile drawing support
 - Layer system
 - Real-time collaboration
