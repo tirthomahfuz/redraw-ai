@@ -30,10 +30,13 @@ ReDraw AI is a multimodal creative whiteboard that demonstrates how combining dr
 - JSON serialization for save/load
 
 ### Voice (Web Speech API)
-- Continuous recognition with interim results
+- Continuous recognition with interim results and auto-restart after pauses
+- Two modes in Studio:
+  - **Dictate & Draw** — spoken commands create shapes/text on the canvas offline
+  - **AI Refine** — spoken/typed prompts refine the current sketch via Gemini
 - Supported languages: en-US
-- Fallback: manual text input field
-- Automatic command dispatch on final transcript
+- Fallback: manual text input field + example dictation chips
+- Drawing vocabulary: circle, square, rectangle, triangle, line, arrow, star, heart, sun, cloud, tree, house, smiley, write/text, colors, brush size, undo/redo/clear
 
 ### AI Refinement (Gemini 2.5 Flash)
 - Multimodal analysis of both sketch and voice/text command

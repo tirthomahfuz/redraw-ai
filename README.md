@@ -30,10 +30,12 @@ Traditional creative tools treat drawing and commands as separate workflows. ReD
 
 ### Voice Commands
 - Real-time speech recognition via the **Web Speech API**
+- **Dictate & Draw** mode: speak to place shapes and text on the canvas (“draw a red circle”, “write hello”)
+- **AI Refine** mode: speak refinement prompts for Gemini (“make this cleaner”)
 - Live transcript display while speaking
-- Supports natural language commands like "make this cleaner" or "add detail"
-- Includes a fallback text input for browsers without speech support
+- Includes a fallback text input and example chips for browsers without speech support
 
+### AI Refinement
 - Powered by **Gemini 2.5 Flash** for intelligent visual interpretation
 - Interprets canvas content alongside a voice or text command
 - Returns structured, step-by-step refinement suggestions

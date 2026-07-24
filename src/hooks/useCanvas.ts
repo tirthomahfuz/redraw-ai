@@ -205,5 +205,6 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
     getThumbnail,
     getCanvasJSON,
     loadCanvasJSON,
+    saveState,
   };
 }
