@@ -534,27 +534,40 @@ export default function StudioPage() {
         <div className="studio-canvas-frame">
           {showComparison && beforeImage ? (
             <div className="studio-compare">
-              <img src={beforeImage} alt="Before" className="absolute inset-0 h-full w-full object-contain" />
-              <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPos}%` }}>
+              <img
+                src={exportPNG() || ''}
+                alt="After"
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+              <div
+                className="absolute inset-0"
+                style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
+              >
                 <img
-                  src={exportPNG() || ''}
-                  alt="After"
-                  className="h-full w-full object-contain"
-                  style={{ width: canvasStageRef.current?.clientWidth, maxWidth: 'none' }}
+                  src={beforeImage}
+                  alt="Before"
+                  className="absolute inset-0 h-full w-full object-contain"
                 />
               </div>
-              <div className="absolute inset-y-0 w-0.5 bg-[var(--color-accent)]" style={{ left: `${sliderPos}%` }} />
-              <span className="absolute left-3 top-3 rounded bg-black/60 px-2 py-1 text-xs">Before</span>
-              <span className="absolute right-3 top-3 rounded bg-black/60 px-2 py-1 text-xs">After</span>
+              <div
+                className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-[var(--color-accent)]"
+                style={{ left: `${sliderPos}%` }}
+              />
+              <span className="absolute left-3 top-3 z-10 rounded bg-black/60 px-2 py-1 text-xs">Before</span>
+              <span className="absolute right-3 top-3 z-10 rounded bg-black/60 px-2 py-1 text-xs">After</span>
               <input
                 type="range"
-                min="0"
-                max="100"
+                min={5}
+                max={95}
                 value={sliderPos}
                 onChange={(e) => setSliderPos(Number(e.target.value))}
-                className="absolute bottom-4 left-1/2 w-48 -translate-x-1/2 accent-[var(--color-accent)]"
+                className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
+                aria-label="Compare before and after"
               />
-              <button onClick={() => setShowComparison(false)} className="absolute right-3 top-12 btn-icon z-20">
+              <button
+                onClick={() => setShowComparison(false)}
+                className="absolute right-3 top-12 z-30 btn-icon"
+              >
                 ✕
               </button>
             </div>
