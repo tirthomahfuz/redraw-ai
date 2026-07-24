@@ -6,6 +6,7 @@ import { useVoice } from '@/hooks/useVoice';
 import { useHistory } from '@/hooks/useHistory';
 import { useGesture } from '@/hooks/useGesture';
 import { processCommand, applyRefinementStep } from '@/services/ai-service';
+import { parseDictationCommand, executeDictationAction } from '@/services/dictation-draw';
 import { downloadDataUrl, formatTimestamp } from '@/lib/utils';
 import type { RefinementResult, RefinementStep } from '@/types';
 
@@ -15,6 +16,16 @@ const COLORS = [
   '#0984e3', '#dfe6e9', '#636e72', '#2d3436',
 ];
 
+type VoiceMode = 'draw' | 'refine';
+
+const DICTATION_EXAMPLES = [
+  'draw a red circle',
+  'draw a house',
+  'write hello',
+  'draw a yellow star',
+  'undo',
+];
+
 export default function StudioPage() {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const {
@@ -22,6 +33,7 @@ export default function StudioPage() {
     zoom, zoomIn, zoomOut, resetZoom,
     undo, redo, canUndo, canRedo,
     clearCanvas, exportPNG, getThumbnail, getCanvasJSON, loadCanvasJSON,
+    saveState,
   } = useCanvas(canvasElRef);
 
   const voice = useVoice();
@@ -30,19 +42,61 @@ export default function StudioPage() {
   const gestureVideoRef = useRef<HTMLVideoElement>(null);
   const gesture = useGesture(canvas, gestureEnabled, gestureVideoRef);
 
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>('draw');
+  const [dictationLog, setDictationLog] = useState<string[]>([]);
+  const [isDictating, setIsDictating] = useState(false);
+
   const [aiResult, setAiResult] = useState<RefinementResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [commandInput, setCommandInput] = useState('');
   const [showComparison, setShowComparison] = useState(false);
   const [beforeImage, setBeforeImage] = useState<string | null>(null);
   const [sliderPos, setSliderPos] = useState(50);
+  const [aiError, setAiError] = useState<string | null>(null);
 
-  // Send voice command to AI
+  const handleDictation = useCallback(async (text: string) => {
+    if (!text.trim() || isDictating) return;
+    setIsDictating(true);
+    try {
+      const action = parseDictationCommand(text.trim());
+      const summary = await executeDictationAction(action, {
+        canvas: canvas.current,
+        brushSettings,
+        setBrushSettings,
+        setTool,
+        undo,
+        redo,
+        clearCanvas,
+        saveState,
+      });
+      setDictationLog((prev) => [`“${text.trim()}” → ${summary}`, ...prev].slice(0, 8));
+    } catch (err) {
+      console.error('Dictation draw error:', err);
+      setDictationLog((prev) => [
+        `Failed: ${err instanceof Error ? err.message : 'Could not draw'}`,
+        ...prev,
+      ].slice(0, 8));
+    } finally {
+      setIsDictating(false);
+    }
+  }, [
+    isDictating,
+    canvas,
+    brushSettings,
+    setBrushSettings,
+    setTool,
+    undo,
+    redo,
+    clearCanvas,
+    saveState,
+  ]);
+
+  // Send voice/text command to AI refinement
   const handleSendCommand = useCallback(async (text: string) => {
     if (!text.trim() || isProcessing) return;
     setIsProcessing(true);
+    setAiError(null);
 
-    // Save before image for comparison
     const before = exportPNG();
     if (before) setBeforeImage(before);
 
@@ -52,10 +106,19 @@ export default function StudioPage() {
       setAiResult(result);
     } catch (err) {
       console.error('AI processing error:', err);
+      setAiError(err instanceof Error ? err.message : 'AI refinement failed');
     } finally {
       setIsProcessing(false);
     }
   }, [isProcessing, exportPNG]);
+
+  const handleVoiceOrText = useCallback(async (text: string) => {
+    if (voiceMode === 'draw') {
+      await handleDictation(text);
+    } else {
+      await handleSendCommand(text);
+    }
+  }, [voiceMode, handleDictation, handleSendCommand]);
 
   // Apply a single refinement step
   const handleApplyStep = useCallback(async (step: RefinementStep) => {
@@ -82,12 +145,15 @@ export default function StudioPage() {
     }
   }, [aiResult, canvas, handleApplyStep]);
 
-  // Handle voice transcript
+  // Handle voice transcript → draw or refine
   useEffect(() => {
-    if (voice.finalTranscript && !isProcessing) {
-      handleSendCommand(voice.finalTranscript);
-      voice.resetTranscript();
-    }
+    if (!voice.finalTranscript) return;
+    if (voiceMode === 'draw' && isDictating) return;
+    if (voiceMode === 'refine' && isProcessing) return;
+
+    const spoken = voice.finalTranscript;
+    voice.resetTranscript();
+    void handleVoiceOrText(spoken);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice.finalTranscript]);
 
@@ -382,13 +448,45 @@ export default function StudioPage() {
           {/* Voice Commands */}
           <div className="panel">
             <div className="panel-header">
-              <span className="panel-title">Voice Command</span>
+              <span className="panel-title">Audio</span>
               {voice.isListening && <div className="recording-pulse" />}
             </div>
 
+            {/* Mode toggle: Dictate draw vs AI refine */}
+            <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-[var(--color-bg-tertiary)] p-1">
+              <button
+                type="button"
+                onClick={() => setVoiceMode('draw')}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-all ${
+                  voiceMode === 'draw'
+                    ? 'bg-[var(--color-accent)] text-white'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                Dictate & Draw
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceMode('refine')}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-all ${
+                  voiceMode === 'refine'
+                    ? 'bg-[var(--color-accent)] text-white'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                AI Refine
+              </button>
+            </div>
+
+            <p className="mb-3 text-xs text-[var(--color-text-tertiary)]">
+              {voiceMode === 'draw'
+                ? 'Speak shapes onto the canvas — e.g. “draw a blue circle” or “write hello”.'
+                : 'Speak a refinement for your sketch — e.g. “make this cleaner”.'}
+            </p>
+
             <div className="flex gap-2 mb-3">
               <button
-                onClick={voice.isListening ? voice.stopListening : voice.startListening}
+                onClick={voice.isListening ? () => voice.stopListening() : () => voice.startListening()}
                 className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 ${
                   voice.isListening
                     ? 'bg-[var(--color-error)]/20 text-[var(--color-error)] border border-[var(--color-error)]/30'
@@ -401,24 +499,45 @@ export default function StudioPage() {
                   <line x1="12" y1="19" x2="12" y2="23"/>
                   <line x1="8" y1="23" x2="16" y2="23"/>
                 </svg>
-                {voice.isListening ? 'Stop' : 'Start Mic'}
+                {voice.isListening ? 'Stop Mic' : 'Start Mic'}
               </button>
             </div>
 
             {/* Live Transcript */}
-            {(voice.transcript || voice.finalTranscript) && (
+            {(voice.transcript || voice.finalTranscript || isDictating) && (
               <div className="bg-[var(--color-bg-tertiary)] rounded-lg p-2.5 text-xs mb-3">
-                <div className="text-[var(--color-text-tertiary)] mb-1">Transcript:</div>
+                <div className="text-[var(--color-text-tertiary)] mb-1">
+                  {isDictating ? 'Drawing…' : 'Hearing:'}
+                </div>
                 <div className="text-[var(--color-text-primary)]">
-                  {voice.finalTranscript || voice.transcript}
+                  {voice.transcript || voice.finalTranscript || 'Processing command…'}
                 </div>
               </div>
             )}
 
+            {voice.error && (
+              <p className="mb-3 text-xs text-[var(--color-error)]">{voice.error}</p>
+            )}
+
             {!voice.isSupported && (
-              <p className="text-xs text-[var(--color-warning)]">
-                Speech recognition not supported in this browser.
+              <p className="mb-3 text-xs text-[var(--color-warning)]">
+                Speech recognition not supported in this browser. Use Chrome/Edge, or type below.
               </p>
+            )}
+
+            {voiceMode === 'draw' && (
+              <div className="mb-3 flex flex-wrap gap-1.5">
+                {DICTATION_EXAMPLES.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => void handleDictation(example)}
+                    className="rounded-md border border-[var(--color-border)] px-2 py-1 text-[10px] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
             )}
 
             {/* Manual text input */}
@@ -429,24 +548,44 @@ export default function StudioPage() {
                 onChange={(e) => setCommandInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    handleSendCommand(commandInput);
+                    void handleVoiceOrText(commandInput);
                     setCommandInput('');
                   }
                 }}
-                placeholder="Type a command..."
+                placeholder={
+                  voiceMode === 'draw'
+                    ? 'draw a green triangle…'
+                    : 'make this cleaner…'
+                }
                 className="flex-1 bg-[var(--color-bg-tertiary)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-tertiary)] focus:outline-none focus:border-[var(--color-border-focus)]"
               />
               <button
                 onClick={() => {
-                  handleSendCommand(commandInput);
+                  void handleVoiceOrText(commandInput);
                   setCommandInput('');
                 }}
-                disabled={!commandInput.trim() || isProcessing}
+                disabled={!commandInput.trim() || isProcessing || isDictating}
                 className="btn-primary text-xs py-2 px-3"
               >
-                Send
+                {voiceMode === 'draw' ? 'Draw' : 'Send'}
               </button>
             </div>
+
+            {voiceMode === 'draw' && dictationLog.length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-tertiary)]">
+                  Recent dictation
+                </div>
+                {dictationLog.map((entry, idx) => (
+                  <div
+                    key={`${idx}-${entry.slice(0, 12)}`}
+                    className="rounded-md bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-[11px] text-[var(--color-text-secondary)]"
+                  >
+                    {entry}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* AI Response */}
@@ -463,6 +602,16 @@ export default function StudioPage() {
                 </div>
               )}
             </div>
+
+            {voiceMode === 'draw' && !aiResult && !aiError && (
+              <p className="text-xs text-[var(--color-text-tertiary)]">
+                Switch to <span className="text-[var(--color-text-secondary)]">AI Refine</span> when you want spoken commands to improve an existing sketch instead of drawing new shapes.
+              </p>
+            )}
+
+            {aiError && (
+              <p className="mb-3 text-xs text-[var(--color-error)]">{aiError}</p>
+            )}
 
             {aiResult ? (
               <div className="space-y-3">

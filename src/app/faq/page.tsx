@@ -11,7 +11,11 @@ interface FAQItem {
 const faqData: FAQItem[] = [
   {
     question: 'How do voice commands work?',
-    answer: 'ReDraw AI uses the Web Speech API built into modern browsers (Chrome, Edge, Safari) to capture your spoken words in real-time. Simply click "Start Mic" in the Studio, speak your command naturally (e.g., "make this cleaner" or "turn this into a castle"), and the system will interpret your intent alongside the canvas content.',
+    answer: 'ReDraw AI uses the Web Speech API (best in Chrome and Edge). In Studio, open the Audio panel and choose Dictate & Draw or AI Refine. Dictate & Draw turns speech into shapes and text on the canvas (“draw a red circle”, “write hello”, “undo”). AI Refine sends your sketch plus a spoken instruction to Gemini for cleanup suggestions. You can also type the same commands if the mic is unavailable.',
+  },
+  {
+    question: 'Can I draw with my voice?',
+    answer: 'Yes. Switch the Audio panel to Dictate & Draw, click Start Mic, and say things like “draw a blue square”, “draw a house on the left”, “write hello”, “use red”, or “clear”. Quick example chips in the panel run the same commands without speaking.',
   },
   {
     question: 'How does AI interpret my sketches?',

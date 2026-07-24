@@ -19,8 +19,8 @@ const features = [
         <line x1="12" x2="12" y1="19" y2="22" />
       </svg>
     ),
-    title: 'Voice Commands',
-    description: 'Speak natural instructions like "make this cleaner" or "add futuristic style" using the Web Speech API.',
+    title: 'Dictate & Draw',
+    description: 'Speak shapes onto the canvas — “draw a red circle”, “write hello” — or switch to AI refine mode for cleanup prompts.',
   },
   {
     icon: (
@@ -72,7 +72,7 @@ const features = [
 
 const steps = [
   { num: '01', title: 'Sketch', desc: 'Draw your idea on the canvas using brush, eraser, or hand gestures.' },
-  { num: '02', title: 'Speak', desc: 'Give a voice command describing how you want the sketch refined.' },
+  { num: '02', title: 'Speak', desc: 'Dictate shapes onto the canvas, or ask AI to refine what you already sketched.' },
   { num: '03', title: 'Refine', desc: 'AI analyzes both inputs and applies intelligent transformations.' },
 ];
 
