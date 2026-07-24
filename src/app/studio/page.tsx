@@ -27,7 +27,8 @@ export default function StudioPage() {
   const voice = useVoice();
   const history = useHistory();
   const [gestureEnabled, setGestureEnabled] = useState(false);
-  const gesture = useGesture(canvas, gestureEnabled);
+  const gestureVideoRef = useRef<HTMLVideoElement>(null);
+  const gesture = useGesture(canvas, gestureEnabled, gestureVideoRef);
 
   const [aiResult, setAiResult] = useState<RefinementResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -249,6 +250,8 @@ export default function StudioPage() {
                 className={`relative w-10 h-5 rounded-full transition-colors ${
                   gestureEnabled ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-bg-hover)]'
                 }`}
+                aria-pressed={gestureEnabled}
+                aria-label="Toggle gesture drawing"
               >
                 <div
                   className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
@@ -257,16 +260,56 @@ export default function StudioPage() {
                 />
               </button>
             </div>
-            {gestureEnabled && (
-              <div className="flex items-center gap-2 text-xs text-[var(--color-success)]">
-                <div className="recording-pulse" />
-                <span>Hand tracking active</span>
-              </div>
-            )}
+
             {!gestureEnabled && (
               <p className="text-xs text-[var(--color-text-tertiary)]">
-                Enable to draw with hand gestures via webcam
+                Turn on your camera and point with your index finger to draw — works on phones and laptops.
               </p>
+            )}
+
+            {gestureEnabled && (
+              <div className="space-y-2">
+                <div className="relative overflow-hidden rounded-lg border border-[var(--color-border)] bg-black aspect-video">
+                  <video
+                    ref={gestureVideoRef}
+                    className="h-full w-full object-cover -scale-x-100"
+                    playsInline
+                    muted
+                    autoPlay
+                  />
+                  <div className="absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-[10px] text-white">
+                    <div
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        gesture.isTracking ? 'bg-[var(--color-success)]' : 'bg-[var(--color-warning)]'
+                      }`}
+                    />
+                    {gesture.error
+                      ? 'Camera error'
+                      : gesture.isDrawing
+                        ? 'Drawing'
+                        : gesture.isTracking
+                          ? 'Hand found — point to draw'
+                          : 'Looking for hand…'}
+                  </div>
+                </div>
+
+                {gesture.error ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-[var(--color-error)]">{gesture.error}</p>
+                    <button
+                      type="button"
+                      onClick={() => gesture.retry()}
+                      className="w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                    >
+                      Retry camera
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--color-text-tertiary)]">
+                    Point with your index finger (other fingers curled). Lower your finger to stop the stroke.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -319,10 +362,14 @@ export default function StudioPage() {
               {/* Gesture indicator */}
               {gesture.isTracking && gesture.fingerPosition && (
                 <div
-                  className="absolute w-4 h-4 rounded-full border-2 border-[var(--color-accent)] pointer-events-none animate-pulse-glow"
+                  className={`absolute pointer-events-none rounded-full border-2 ${
+                    gesture.isDrawing
+                      ? 'h-4 w-4 border-[var(--color-accent)] bg-[var(--color-accent)]/30 animate-pulse-glow'
+                      : 'h-3.5 w-3.5 border-white/80 bg-white/10'
+                  }`}
                   style={{
-                    left: gesture.fingerPosition.x - 8,
-                    top: gesture.fingerPosition.y - 8,
+                    left: gesture.fingerPosition.x - (gesture.isDrawing ? 8 : 7),
+                    top: gesture.fingerPosition.y - (gesture.isDrawing ? 8 : 7),
                   }}
                 />
               )}

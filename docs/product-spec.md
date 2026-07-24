@@ -43,11 +43,12 @@ ReDraw AI is a multimodal creative whiteboard that demonstrates how combining dr
 - Secure server-side processing with environment variable key management
 
 ### Gesture (MediaPipe Hands)
-- Single hand tracking (index finger tip)
-- Camera resolution: 640×480
-- Detection confidence: 0.6, tracking confidence: 0.5
-- Index finger extension detection for draw/stop
-- Line segment rendering between position updates
+- Single hand tracking (index finger tip) via front camera (`getUserMedia`)
+- Works on laptop webcams and iPhone/Android browsers (requires HTTPS + permission)
+- Live mirrored camera preview in Studio for framing
+- Smoothed fingertip mapping; pointing gesture (index extended, others curled) to draw
+- Strokes drawn through Fabric.js PencilBrush (proper paths + undo support)
+- Mobile uses lite model complexity for steadier frame rates
 
 ### History (localStorage)
 - Max 20 entries, FIFO eviction

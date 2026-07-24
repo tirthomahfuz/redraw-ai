@@ -66,7 +66,9 @@ export interface AIResponse {
 export interface GestureState {
   isEnabled: boolean;
   isTracking: boolean;
+  isDrawing: boolean;
   fingerPosition: { x: number; y: number } | null;
+  error: string | null;
 }
 
 // ─── Gallery Types ───────────────────────────────────────────────
