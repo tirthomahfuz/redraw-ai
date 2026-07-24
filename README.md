@@ -36,7 +36,7 @@ Traditional creative tools treat drawing and commands as separate workflows. ReD
 - Includes a fallback text input and example chips for browsers without speech support
 
 ### AI Refinement
-- Powered by **Gemini 2.5 Flash** for intelligent visual interpretation
+- Powered by **Gemini** for intelligent visual interpretation
 - Interprets canvas content alongside a voice or text command
 - Returns structured, step-by-step refinement suggestions
 - Steps can be applied individually or all at once

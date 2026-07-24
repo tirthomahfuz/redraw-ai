@@ -35,7 +35,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: 'Does it really use AI to generate images?',
-    answer: 'The current version uses a powerful AI pipeline powered by Gemini 2.5 Flash. It analyzes the visual structure of your sketch and your voice commands to generate precise refinement instructions.',
+    answer: 'The current version uses a powerful AI pipeline powered by Gemini. It analyzes the visual structure of your sketch and your voice commands to generate precise refinement instructions.',
   },
   {
     question: 'Can I export my drawings?',
