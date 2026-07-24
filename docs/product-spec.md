@@ -38,9 +38,9 @@ ReDraw AI is a multimodal creative whiteboard that demonstrates how combining dr
 - Fallback: manual text input field + example dictation chips
 - Drawing vocabulary: circle, square, rectangle, triangle, line, arrow, star, heart, sun, cloud, tree, house, smiley, write/text, colors, brush size, undo/redo/clear
 
-### AI Refinement (Gemini 2.5 Flash)
+### AI Refinement (Gemini)
 - Multimodal analysis of both sketch and voice/text command
-- Intelligent intent classification via LLM
+- Intelligent intent classification via LLM (`gemini-3.5-flash`)
 - Returns structured refinement steps adapted to the specific drawing
 - Visual transformations: stroke adjustment, opacity, shadow, color tint
 - Secure server-side processing with environment variable key management
