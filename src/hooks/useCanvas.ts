@@ -1,14 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import type { ToolType, BrushSettings, CanvasState } from '@/types';
+import type { ToolType, BrushSettings } from '@/types';
 
 interface UseCanvasOptions {
   width?: number;
   height?: number;
 }
 
-export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>, options: UseCanvasOptions = {}) {
+export function useCanvas(
+  canvasElRef: React.RefObject<HTMLCanvasElement | null>,
+  containerRef?: React.RefObject<HTMLElement | null>,
+  options: UseCanvasOptions = {}
+) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const fabricRef = useRef<any>(null);
   const [tool, setTool] = useState<ToolType>('brush');
@@ -20,8 +24,11 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
   const [zoom, setZoom] = useState(1);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({
+    width: options.width || 900,
+    height: options.height || 600,
+  });
 
-  // Undo/redo stacks
   const undoStack = useRef<string[]>([]);
   const redoStack = useRef<string[]>([]);
   const isUndoing = useRef(false);
@@ -36,37 +43,59 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
     setCanRedo(false);
   }, []);
 
+  const resizeToContainer = useCallback(() => {
+    const canvas = fabricRef.current;
+    const container = containerRef?.current;
+    if (!canvas || !container) return;
+
+    const width = Math.max(320, Math.floor(container.clientWidth));
+    const height = Math.max(240, Math.floor(container.clientHeight));
+    if (width === canvas.getWidth() && height === canvas.getHeight()) return;
+
+    canvas.setDimensions({ width, height });
+    if (canvas.wrapperEl) {
+      canvas.wrapperEl.style.width = `${width}px`;
+      canvas.wrapperEl.style.height = `${height}px`;
+    }
+    canvas.calcOffset();
+    canvas.requestRenderAll?.() ?? canvas.renderAll();
+    setCanvasSize({ width, height });
+  }, [containerRef]);
+
   // Initialize Fabric.js
   useEffect(() => {
     if (!canvasElRef.current || fabricRef.current) return;
 
     let mounted = true;
+    let resizeObserver: ResizeObserver | null = null;
 
     (async () => {
       const fabric = await import('fabric');
       if (!mounted || !canvasElRef.current) return;
 
+      const container = containerRef?.current;
+      const width = container?.clientWidth || options.width || 900;
+      const height = container?.clientHeight || options.height || 600;
+
       const canvas = new fabric.Canvas(canvasElRef.current, {
         isDrawingMode: true,
-        backgroundColor: '#1a1a25',
-        width: options.width || 900,
-        height: options.height || 600,
+        backgroundColor: '#12121f',
+        width,
+        height,
         selection: false,
       });
 
-      // Configure brush
       const brush = new fabric.PencilBrush(canvas);
       brush.color = '#ffffff';
       brush.width = 4;
       canvas.freeDrawingBrush = brush;
 
       fabricRef.current = canvas;
+      setCanvasSize({ width, height });
 
-      // Save initial state
       const initialJson = JSON.stringify(canvas.toJSON());
       undoStack.current = [initialJson];
 
-      // Save state after each drawing
       canvas.on('path:created', () => {
         saveState();
       });
@@ -74,10 +103,20 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
       canvas.on('object:modified', () => {
         saveState();
       });
+
+      if (container && typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          resizeToContainer();
+        });
+        resizeObserver.observe(container);
+        // Ensure first paint matches container after layout settles
+        requestAnimationFrame(() => resizeToContainer());
+      }
     })();
 
     return () => {
       mounted = false;
+      resizeObserver?.disconnect();
       if (fabricRef.current) {
         fabricRef.current.dispose();
         fabricRef.current = null;
@@ -94,7 +133,7 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
     if (!brush) return;
 
     if (tool === 'eraser') {
-      brush.color = '#1a1a25'; // match canvas bg
+      brush.color = '#12121f';
       brush.width = brushSettings.size * 3;
     } else {
       brush.color = brushSettings.color;
@@ -138,7 +177,7 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
   const clearCanvas = useCallback(() => {
     if (!fabricRef.current) return;
     fabricRef.current.clear();
-    fabricRef.current.backgroundColor = '#1a1a25';
+    fabricRef.current.backgroundColor = '#12121f';
     fabricRef.current.renderAll();
     saveState();
   }, [saveState]);
@@ -206,5 +245,7 @@ export function useCanvas(canvasElRef: React.RefObject<HTMLCanvasElement | null>
     getCanvasJSON,
     loadCanvasJSON,
     saveState,
+    canvasSize,
+    resizeToContainer,
   };
 }
