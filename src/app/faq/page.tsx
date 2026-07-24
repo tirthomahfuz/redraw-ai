@@ -23,7 +23,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: 'What is gesture drawing mode?',
-    answer: 'Gesture drawing mode uses MediaPipe Hands to track your hand through your webcam. When you hold up your index finger, it acts as a brush — move your finger to draw on the canvas. This creates a hands-free, touch-free drawing experience. Toggle it on in the left panel of the Studio.',
+    answer: 'Gesture drawing mode uses MediaPipe Hands to track your hand through your camera (phones and laptops). Point with your index finger while keeping your other fingers curled — that fingertip becomes the brush. Lower your finger to end a stroke. A live camera preview in the Studio helps you stay in frame. Camera access requires HTTPS (or localhost) and permission in your browser.',
   },
   {
     question: 'Can I save my work?',
