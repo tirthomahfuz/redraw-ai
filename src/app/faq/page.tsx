@@ -50,7 +50,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: 'Can I use this on mobile?',
-    answer: 'The application is designed primarily for desktop use where the full three-panel layout works best. However, the home page, gallery, about, and FAQ pages are fully responsive. Mobile studio support with touch drawing is on the roadmap.',
+    answer: 'Yes. Studio works on phones and tablets with touch drawing and a bottom Tools, Audio, and AI bar for the controls that move out of the desktop side panels.',
   },
 ];
 

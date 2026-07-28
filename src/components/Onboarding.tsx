@@ -18,6 +18,10 @@ const STEPS = [
     body: 'Switch to Refine, sketch something, then say “make this cleaner”. Apply the visual result to the canvas.',
   },
   {
+    title: 'Your work, safely at hand',
+    body: 'Drafts autosave in this browser, and clearing asks for confirmation. On phones and tablets, use the bottom Tools, Audio, and AI bar.',
+  },
+  {
     title: 'Shortcuts',
     body: 'B brush · E eraser · [ ] brush size · Ctrl/⌘ Z undo · Ctrl/⌘ S save · Ctrl/⌘ E export.',
   },

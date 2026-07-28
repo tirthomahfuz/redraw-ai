@@ -8,6 +8,37 @@ interface UseCanvasOptions {
   height?: number;
 }
 
+const DRAFT_KEY = 'redraw-ai-draft-v1';
+const DRAFT_DEBOUNCE_MS = 800;
+
+function readDraft(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { json?: string };
+    return parsed.json || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(json: string) {
+  try {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ json, updatedAt: Date.now() }),
+    );
+  } catch {
+    // Quota — drop draft quietly; history still works
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function useCanvas(
   canvasElRef: React.RefObject<HTMLCanvasElement | null>,
   containerRef?: React.RefObject<HTMLElement | null>,
@@ -24,6 +55,8 @@ export function useCanvas(
   const [zoom, setZoom] = useState(1);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [canvasSize, setCanvasSize] = useState({
     width: options.width || 900,
     height: options.height || 600,
@@ -32,6 +65,18 @@ export function useCanvas(
   const undoStack = useRef<string[]>([]);
   const redoStack = useRef<string[]>([]);
   const isUndoing = useRef(false);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const baselineJson = useRef<string>('');
+
+  const persistDraftSoon = useCallback(() => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      if (!fabricRef.current || isUndoing.current) return;
+      const json = JSON.stringify(fabricRef.current.toJSON());
+      writeDraft(json);
+      setIsDirty(json !== baselineJson.current);
+    }, DRAFT_DEBOUNCE_MS);
+  }, []);
 
   const saveState = useCallback(() => {
     if (!fabricRef.current || isUndoing.current) return;
@@ -41,7 +86,9 @@ export function useCanvas(
     redoStack.current = [];
     setCanUndo(undoStack.current.length > 1);
     setCanRedo(false);
-  }, []);
+    setIsDirty(json !== baselineJson.current);
+    persistDraftSoon();
+  }, [persistDraftSoon]);
 
   const resizeToContainer = useCallback(() => {
     const canvas = fabricRef.current;
@@ -96,24 +143,29 @@ export function useCanvas(
       brush.width = 4;
       canvas.freeDrawingBrush = brush;
 
-      // Touch-friendly drawing on phones / iPad
-      if (canvas.upperCanvasEl) {
-        canvas.upperCanvasEl.style.touchAction = 'none';
-      }
-      if (canvas.lowerCanvasEl) {
-        canvas.lowerCanvasEl.style.touchAction = 'none';
-      }
-      if (canvas.wrapperEl) {
-        canvas.wrapperEl.style.touchAction = 'none';
-      }
+      if (canvas.upperCanvasEl) canvas.upperCanvasEl.style.touchAction = 'none';
+      if (canvas.lowerCanvasEl) canvas.lowerCanvasEl.style.touchAction = 'none';
+      if (canvas.wrapperEl) canvas.wrapperEl.style.touchAction = 'none';
 
       fabricRef.current = canvas;
       setCanvasSize({ width, height });
 
+      const draft = readDraft();
+      if (draft) {
+        try {
+          await canvas.loadFromJSON(draft);
+          canvas.renderAll();
+        } catch {
+          // ignore corrupt draft
+        }
+      }
+
       const initialJson = JSON.stringify(canvas.toJSON());
       undoStack.current = [initialJson];
+      baselineJson.current = initialJson;
+      setIsDirty(false);
+      setIsReady(true);
 
-      // One undo entry per completed stroke (brush, eraser, or gesture)
       canvas.on('path:created', () => {
         saveState();
       });
@@ -127,7 +179,6 @@ export function useCanvas(
           resizeToContainer();
         });
         resizeObserver.observe(container);
-        // Ensure first paint matches container after layout settles
         requestAnimationFrame(() => resizeToContainer());
       }
     })();
@@ -135,6 +186,7 @@ export function useCanvas(
     return () => {
       mounted = false;
       resizeObserver?.disconnect();
+      if (draftTimer.current) clearTimeout(draftTimer.current);
       if (fabricRef.current) {
         fabricRef.current.dispose();
         fabricRef.current = null;
@@ -143,7 +195,7 @@ export function useCanvas(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update brush settings
+  // Tool + brush settings
   useEffect(() => {
     if (!fabricRef.current) return;
     const canvas = fabricRef.current;
@@ -158,8 +210,43 @@ export function useCanvas(
       brush.width = brushSettings.size;
     }
 
-    canvas.isDrawingMode = tool === 'brush' || tool === 'eraser';
+    const drawing = tool === 'brush' || tool === 'eraser';
+    canvas.isDrawingMode = drawing;
+    canvas.selection = tool === 'select';
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    canvas.getObjects().forEach((obj: any) => {
+      if (tool === 'select') {
+        obj.selectable = true;
+        obj.evented = true;
+      } else {
+        // Keep drawing strokes non-selectable while brushing
+        obj.selectable = false;
+        obj.evented = false;
+      }
+    });
+
+    if (tool !== 'select') {
+      canvas.discardActiveObject?.();
+    }
+    if (typeof canvas.requestRenderAll === 'function') {
+      canvas.requestRenderAll();
+    } else {
+      canvas.renderAll();
+    }
   }, [tool, brushSettings]);
+
+  // Warn before leaving with unsaved draft changes beyond autosave is fine;
+  // still warn on hard navigation if dirty for clarity
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isDirty) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   const undo = useCallback(() => {
     if (!fabricRef.current || undoStack.current.length <= 1) return;
@@ -174,8 +261,9 @@ export function useCanvas(
       isUndoing.current = false;
       setCanUndo(undoStack.current.length > 1);
       setCanRedo(true);
+      persistDraftSoon();
     });
-  }, []);
+  }, [persistDraftSoon]);
 
   const redo = useCallback(() => {
     if (!fabricRef.current || redoStack.current.length === 0) return;
@@ -189,8 +277,9 @@ export function useCanvas(
       isUndoing.current = false;
       setCanUndo(true);
       setCanRedo(redoStack.current.length > 0);
+      persistDraftSoon();
     });
-  }, []);
+  }, [persistDraftSoon]);
 
   const clearCanvas = useCallback(() => {
     if (!fabricRef.current) return;
@@ -232,6 +321,17 @@ export function useCanvas(
       saveState();
     });
   }, [saveState]);
+
+  const markSaved = useCallback(() => {
+    if (!fabricRef.current) return;
+    baselineJson.current = JSON.stringify(fabricRef.current.toJSON());
+    setIsDirty(false);
+  }, []);
+
+  const hasContent = useCallback(() => {
+    if (!fabricRef.current) return false;
+    return (fabricRef.current.getObjects?.() || []).length > 0;
+  }, []);
 
   const zoomIn = useCallback(() => {
     if (!fabricRef.current) return;
@@ -276,5 +376,9 @@ export function useCanvas(
     saveState,
     canvasSize,
     resizeToContainer,
+    isReady,
+    isDirty,
+    markSaved,
+    hasContent,
   };
 }

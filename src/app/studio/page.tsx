@@ -11,6 +11,7 @@ import { resolveDictationCommand, executeDictationAction } from '@/services/dict
 import { downloadDataUrl, formatTimestamp } from '@/lib/utils';
 import { useToast } from '@/components/Toast';
 import OnboardingCoach from '@/components/Onboarding';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useStudioShortcuts } from '@/hooks/useStudioShortcuts';
 import type { RefinementResult, RefinementStep } from '@/types';
 
@@ -22,6 +23,12 @@ const COLORS = [
 
 type VoiceMode = 'draw' | 'refine';
 type StudioPanel = 'tools' | 'gesture' | 'history';
+type ConfirmState = {
+  kind: 'clear' | 'load' | 'delete';
+  entryId?: string;
+  entryData?: string;
+};
+type MobileSheet = 'none' | 'tools' | 'audio' | 'more' | 'history' | 'camera' | 'results';
 
 const DICTATION_EXAMPLES = [
   'draw a red circle',
@@ -110,7 +117,7 @@ export default function StudioPage() {
     zoom, zoomIn, zoomOut, resetZoom,
     undo, redo, canUndo, canRedo,
     clearCanvas, exportPNG, exportSVG, getThumbnail, getCanvasJSON, loadCanvasJSON,
-    saveState,
+    saveState, isDirty, markSaved, hasContent,
   } = useCanvas(canvasElRef, canvasStageRef);
 
   const voice = useVoice();
@@ -119,27 +126,40 @@ export default function StudioPage() {
   const [gestureEnabled, setGestureEnabled] = useState(false);
   const gestureVideoRef = useRef<HTMLVideoElement>(null);
   const gesture = useGesture(canvas, gestureEnabled, gestureVideoRef);
+  const refineAbortRef = useRef<AbortController | null>(null);
+  const lastToastErrorRef = useRef<string | null>(null);
 
   const [activePanel, setActivePanel] = useState<StudioPanel>('tools');
-  const [mobileSheet, setMobileSheet] = useState<'none' | 'tools' | 'audio' | 'more'>('none');
+  const [mobileSheet, setMobileSheet] = useState<MobileSheet>('none');
   const [voiceMode, setVoiceMode] = useState<VoiceMode>('draw');
   const [dictationLog, setDictationLog] = useState<string[]>([]);
   const [isDictating, setIsDictating] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
 
   const [aiResult, setAiResult] = useState<RefinementResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [commandInput, setCommandInput] = useState('');
   const [showComparison, setShowComparison] = useState(false);
   const [beforeImage, setBeforeImage] = useState<string | null>(null);
+  const [afterImage, setAfterImage] = useState<string | null>(null);
   const [sliderPos, setSliderPos] = useState(50);
   const [aiError, setAiError] = useState<string | null>(null);
   const [refineApplied, setRefineApplied] = useState(false);
+
+  const handleClearRequest = useCallback(() => {
+    setConfirm({ kind: 'clear' });
+  }, []);
 
   const handleDictation = useCallback(async (text: string) => {
     if (!text.trim() || isDictating) return;
     setIsDictating(true);
     try {
       const action = await resolveDictationCommand(text.trim());
+      if (action.type === 'clear') {
+        setConfirm({ kind: 'clear' });
+        pushToast('Clear requested — confirm to continue', 'warning');
+        return;
+      }
       const summary = await executeDictationAction(action, {
         canvas: canvas.current,
         brushSettings,
@@ -176,6 +196,8 @@ export default function StudioPage() {
 
   const handleSendCommand = useCallback(async (text: string) => {
     if (!text.trim() || isProcessing) return;
+    const controller = new AbortController();
+    refineAbortRef.current = controller;
     setIsProcessing(true);
     setAiError(null);
     setRefineApplied(false);
@@ -185,34 +207,25 @@ export default function StudioPage() {
 
     try {
       if (!before) throw new Error('Failed to get canvas image');
-      const result = await processCommand(text.trim(), before);
+      const result = await processCommand(text.trim(), before, { signal: controller.signal });
       setAiResult(result);
-
-      if (result.svgOverlay && canvas.current) {
-        const { appliedSvg } = await applyRefinementResult(canvas.current, result);
-        if (appliedSvg) {
-          saveState();
-          setRefineApplied(true);
-          setAiResult({
-            ...result,
-            steps: result.steps.map((s) => ({ ...s, applied: true })),
-          });
-          pushToast('AI drawing applied to the canvas', 'success');
-        } else {
-          pushToast(result.summary || 'AI analysis ready', 'info');
-        }
-      } else {
-        pushToast(result.summary || 'AI analysis ready — apply steps', 'info');
-      }
+      pushToast('AI ready — apply when you want', 'info');
     } catch (err) {
       console.error('AI processing error:', err);
       const msg = err instanceof Error ? err.message : 'AI refinement failed';
       setAiError(msg);
       pushToast(msg, 'error');
     } finally {
+      if (refineAbortRef.current === controller) {
+        refineAbortRef.current = null;
+      }
       setIsProcessing(false);
     }
-  }, [isProcessing, exportPNG, canvas, saveState, pushToast]);
+  }, [isProcessing, exportPNG, pushToast]);
+
+  const cancelRefine = useCallback(() => {
+    refineAbortRef.current?.abort();
+  }, []);
 
   const handleVoiceOrText = useCallback(async (text: string) => {
     if (voiceMode === 'draw') {
@@ -259,6 +272,16 @@ export default function StudioPage() {
     }
   }, [aiResult, canvas, handleApplyStep, refineApplied, saveState, pushToast]);
 
+  const handleOpenComparison = useCallback(() => {
+    const snapshot = exportPNG();
+    if (!snapshot) {
+      pushToast('Could not create comparison snapshot', 'error');
+      return;
+    }
+    setAfterImage(snapshot);
+    setShowComparison(true);
+  }, [exportPNG, pushToast]);
+
   useEffect(() => {
     if (!voice.finalTranscript) return;
     if (voiceMode === 'draw' && isDictating) return;
@@ -271,28 +294,74 @@ export default function StudioPage() {
   }, [voice.finalTranscript]);
 
   useEffect(() => {
-    if (voice.error) pushToast(voice.error, 'error');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voice.error]);
+    if (voice.error && voice.error !== lastToastErrorRef.current) {
+      lastToastErrorRef.current = voice.error;
+      pushToast(voice.error, 'error');
+    }
+  }, [voice.error, pushToast]);
 
   useEffect(() => {
-    if (gesture.error) pushToast(gesture.error, 'error');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gesture.error]);
+    if (gesture.error && gesture.error !== lastToastErrorRef.current) {
+      lastToastErrorRef.current = gesture.error;
+      pushToast(gesture.error, 'error');
+    }
+  }, [gesture.error, pushToast]);
+
+  useEffect(() => {
+    if (gestureEnabled) resetZoom();
+  }, [gestureEnabled, resetZoom]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && tool === 'select') {
+        setTool('brush');
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [tool, setTool]);
+
+  useEffect(() => () => refineAbortRef.current?.abort(), []);
 
   const handleSave = useCallback(() => {
     const json = getCanvasJSON();
     const thumb = getThumbnail();
-    if (json && thumb) {
-      history.saveEntry(`Sketch ${history.entries.length + 1}`, json, thumb);
-      setActivePanel('history');
-      pushToast('Sketch saved to history', 'success');
+    if (!json || !thumb) {
+      pushToast('Could not save this sketch', 'error');
+      return;
     }
-  }, [getCanvasJSON, getThumbnail, history, pushToast]);
+    history.saveEntry(`Sketch ${history.entries.length + 1}`, json, thumb);
+    markSaved();
+    setActivePanel('history');
+    pushToast('Sketch saved to history', 'success');
+  }, [getCanvasJSON, getThumbnail, history, markSaved, pushToast]);
 
   const handleLoadEntry = useCallback((entry: { data: string }) => {
+    if (isDirty || hasContent()) {
+      setConfirm({ kind: 'load', entryData: entry.data });
+      return;
+    }
     loadCanvasJSON(entry.data);
-  }, [loadCanvasJSON]);
+  }, [hasContent, isDirty, loadCanvasJSON]);
+
+  const handleDeleteEntry = useCallback((entryId: string) => {
+    setConfirm({ kind: 'delete', entryId });
+  }, []);
+
+  const handleConfirm = useCallback(() => {
+    if (!confirm) return;
+    if (confirm.kind === 'clear') {
+      clearCanvas();
+      pushToast('Canvas cleared', 'success');
+    } else if (confirm.kind === 'load' && confirm.entryData) {
+      loadCanvasJSON(confirm.entryData);
+      pushToast('Sketch loaded', 'success');
+    } else if (confirm.kind === 'delete' && confirm.entryId) {
+      history.deleteEntry(confirm.entryId);
+      pushToast('Sketch deleted', 'success');
+    }
+    setConfirm(null);
+  }, [clearCanvas, confirm, history, loadCanvasJSON, pushToast]);
 
   const handleExport = useCallback(() => {
     const dataUrl = exportPNG();
@@ -311,7 +380,7 @@ export default function StudioPage() {
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     downloadDataUrl(url, `redraw-ai-sketch-${Date.now()}.svg`);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
     pushToast('SVG downloaded', 'success');
   }, [exportSVG, pushToast]);
 
@@ -326,8 +395,26 @@ export default function StudioPage() {
     redo,
     save: handleSave,
     exportPng: handleExport,
-    clear: clearCanvas,
+    clear: handleClearRequest,
   });
+
+  const confirmCopy = confirm?.kind === 'delete'
+    ? {
+        title: 'Delete saved sketch?',
+        body: 'This removes the sketch from History and cannot be undone.',
+        label: 'Delete',
+      }
+    : confirm?.kind === 'load'
+      ? {
+          title: 'Load this sketch?',
+          body: 'Loading it will replace the current canvas. Save your current work first if you want to keep it.',
+          label: 'Load sketch',
+        }
+      : {
+          title: 'Clear the canvas?',
+          body: 'This removes everything on the current canvas. You can undo after clearing.',
+          label: 'Clear canvas',
+        };
 
   return (
     <div className="studio-shell">
@@ -533,7 +620,7 @@ export default function StudioPage() {
                           className="studio-history-delete"
                           onClick={(e) => {
                             e.stopPropagation();
-                            history.deleteEntry(entry.id);
+                            handleDeleteEntry(entry.id);
                           }}
                         >
                           ✕
@@ -574,6 +661,8 @@ export default function StudioPage() {
             type="button"
             className={`studio-mic-btn ${voice.isListening ? 'is-live' : ''}`}
             onClick={voice.isListening ? () => voice.stopListening() : () => voice.startListening()}
+            disabled={!voice.isSupported}
+            title={!voice.isSupported ? 'Voice input requires Chrome or Edge' : undefined}
           >
             {voice.isListening ? 'Stop mic' : 'Start mic'}
           </button>
@@ -599,7 +688,10 @@ export default function StudioPage() {
           </div>
 
           <div className="studio-stage-label">
-            Full canvas
+            <span className="studio-mode-chip">
+              {voiceMode === 'draw' ? 'Dictate' : 'Refine'}
+            </span>
+            <span>Full canvas</span>
             {(voice.transcript || isDictating) && (
               <span className="studio-hearing">
                 {isDictating ? 'Drawing…' : voice.transcript}
@@ -611,7 +703,7 @@ export default function StudioPage() {
             <button onClick={handleSave} className="studio-secondary-btn">Save</button>
             <button onClick={handleExport} className="studio-secondary-btn">PNG</button>
             <button onClick={handleExportSvg} className="studio-secondary-btn">SVG</button>
-            <button onClick={clearCanvas} className="studio-secondary-btn text-[var(--color-error)]">Clear</button>
+            <button onClick={handleClearRequest} className="studio-secondary-btn text-[var(--color-error)]">Clear</button>
           </div>
         </header>
 
@@ -620,12 +712,31 @@ export default function StudioPage() {
             <div className="studio-refine-overlay" role="status">
               <div className="studio-refine-spinner" />
               <p>Gemini is refining your sketch…</p>
+              <button type="button" className="studio-secondary-btn" onClick={cancelRefine}>
+                Cancel
+              </button>
             </div>
           )}
-          {showComparison && beforeImage ? (
+          <div ref={canvasStageRef} className="studio-canvas-stage">
+            <canvas ref={canvasElRef} />
+            {gesture.isTracking && gesture.fingerPosition && (
+              <div
+                className={`pointer-events-none absolute rounded-full border-2 ${
+                  gesture.isDrawing
+                    ? 'h-4 w-4 border-[var(--color-accent)] bg-[var(--color-accent)]/30 animate-pulse-glow'
+                    : 'h-3.5 w-3.5 border-white/80 bg-white/10'
+                }`}
+                style={{
+                  left: gesture.fingerPosition.x - (gesture.isDrawing ? 8 : 7),
+                  top: gesture.fingerPosition.y - (gesture.isDrawing ? 8 : 7),
+                }}
+              />
+            )}
+          </div>
+          {showComparison && beforeImage && afterImage && (
             <div className="studio-compare">
               <img
-                src={exportPNG() || ''}
+                src={afterImage}
                 alt="After"
                 className="absolute inset-0 h-full w-full object-contain"
               />
@@ -660,23 +771,6 @@ export default function StudioPage() {
               >
                 ✕
               </button>
-            </div>
-          ) : (
-            <div ref={canvasStageRef} className="studio-canvas-stage">
-              <canvas ref={canvasElRef} />
-              {gesture.isTracking && gesture.fingerPosition && (
-                <div
-                  className={`pointer-events-none absolute rounded-full border-2 ${
-                    gesture.isDrawing
-                      ? 'h-4 w-4 border-[var(--color-accent)] bg-[var(--color-accent)]/30 animate-pulse-glow'
-                      : 'h-3.5 w-3.5 border-white/80 bg-white/10'
-                  }`}
-                  style={{
-                    left: gesture.fingerPosition.x - (gesture.isDrawing ? 8 : 7),
-                    top: gesture.fingerPosition.y - (gesture.isDrawing ? 8 : 7),
-                  }}
-                />
-              )}
             </div>
           )}
         </div>
@@ -791,7 +885,7 @@ export default function StudioPage() {
                     {aiResult.svgOverlay && !refineApplied ? 'Apply drawing' : 'Apply all'}
                   </button>
                   <button
-                    onClick={() => setShowComparison(true)}
+                    onClick={handleOpenComparison}
                     disabled={!beforeImage}
                     className="studio-secondary-btn flex-1"
                   >
@@ -829,24 +923,43 @@ export default function StudioPage() {
         </button>
         <button
           type="button"
-          className={`studio-mobile-tab ${mobileSheet === 'more' ? 'is-active' : ''}`}
-          onClick={() => setMobileSheet((s) => (s === 'more' ? 'none' : 'more'))}
+          className={`studio-mobile-tab ${mobileSheet === 'history' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'history' ? 'none' : 'history'))}
         >
-          More
+          History
         </button>
         <button
           type="button"
-          className={`studio-mobile-tab ${voice.isListening ? 'is-live' : ''}`}
-          onClick={voice.isListening ? () => voice.stopListening() : () => voice.startListening()}
+          className={`studio-mobile-tab ${mobileSheet === 'camera' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'camera' ? 'none' : 'camera'))}
         >
-          {voice.isListening ? 'Stop' : 'Mic'}
+          Camera
+        </button>
+        <button
+          type="button"
+          className={`studio-mobile-tab ${mobileSheet === 'results' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'results' ? 'none' : 'results'))}
+        >
+          AI
         </button>
       </div>
 
       {mobileSheet !== 'none' && (
         <div className="studio-mobile-sheet">
           <div className="studio-mobile-sheet-head">
-            <strong>{mobileSheet === 'tools' ? 'Tools' : mobileSheet === 'audio' ? 'Audio' : 'More'}</strong>
+            <strong>
+              {mobileSheet === 'tools'
+                ? 'Tools'
+                : mobileSheet === 'audio'
+                  ? 'Audio'
+                  : mobileSheet === 'history'
+                    ? 'History'
+                    : mobileSheet === 'camera'
+                      ? 'Camera'
+                      : mobileSheet === 'results'
+                        ? 'AI results'
+                        : 'More'}
+            </strong>
             <button type="button" className="btn-icon" onClick={() => setMobileSheet('none')}>✕</button>
           </div>
           {mobileSheet === 'tools' && (
@@ -874,6 +987,12 @@ export default function StudioPage() {
                     aria-label={`Color ${color}`}
                   />
                 ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="studio-secondary-btn" onClick={handleSave}>Save sketch</button>
+                <button type="button" className="studio-secondary-btn" onClick={handleExport}>Export PNG</button>
+                <button type="button" className="studio-secondary-btn" onClick={handleExportSvg}>Export SVG</button>
+                <button type="button" className="studio-secondary-btn text-[var(--color-error)]" onClick={handleClearRequest}>Clear canvas</button>
               </div>
             </div>
           )}
@@ -909,21 +1028,122 @@ export default function StudioPage() {
               >
                 {voiceMode === 'draw' ? 'Draw' : 'Send'}
               </button>
+              <button
+                type="button"
+                className={`studio-mic-btn ${voice.isListening ? 'is-live' : ''}`}
+                onClick={voice.isListening ? () => voice.stopListening() : () => voice.startListening()}
+                disabled={!voice.isSupported}
+                title={!voice.isSupported ? 'Voice input requires Chrome or Edge' : undefined}
+              >
+                {voice.isListening ? 'Stop mic' : 'Start mic'}
+              </button>
             </div>
           )}
-          {mobileSheet === 'more' && (
+          {mobileSheet === 'history' && (
             <div className="studio-stack">
-              <button type="button" className="studio-secondary-btn" onClick={() => { setGestureEnabled((v) => !v); setActivePanel('gesture'); }}>
-                {gestureEnabled ? 'Stop camera' : 'Start camera gestures'}
-              </button>
-              <button type="button" className="studio-secondary-btn" onClick={handleSave}>Save sketch</button>
-              <button type="button" className="studio-secondary-btn" onClick={handleExport}>Export PNG</button>
-              <button type="button" className="studio-secondary-btn" onClick={handleExportSvg}>Export SVG</button>
-              <button type="button" className="studio-secondary-btn text-[var(--color-error)]" onClick={clearCanvas}>Clear canvas</button>
+              {history.entries.length === 0 ? (
+                <p className="studio-help">Save a sketch to pin it here.</p>
+              ) : (
+                <div className="studio-history-list">
+                  {history.entries.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="studio-history-item"
+                      onClick={() => handleLoadEntry(entry)}
+                    >
+                      <img src={entry.thumbnail} alt={entry.name} />
+                      <div>
+                        <strong>{entry.name}</strong>
+                        <span>{formatTimestamp(entry.createdAt)}</span>
+                      </div>
+                      <span
+                        className="studio-history-delete"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleDeleteEntry(entry.id);
+                        }}
+                      >
+                        ✕
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+          )}
+          {mobileSheet === 'camera' && (
+            <div className="studio-stack">
+              <button
+                type="button"
+                className="studio-secondary-btn"
+                onClick={() => setGestureEnabled((enabled) => !enabled)}
+              >
+                {gestureEnabled ? 'Stop camera gestures' : 'Start camera gestures'}
+              </button>
+              {gestureEnabled && (
+                <div className="studio-cam">
+                  <video
+                    ref={gestureVideoRef}
+                    className="h-full w-full object-cover -scale-x-100"
+                    playsInline
+                    muted
+                    autoPlay
+                  />
+                  <div className="studio-cam-badge">
+                    {gesture.error
+                      ? 'Camera error'
+                      : gesture.isDrawing
+                        ? 'Drawing'
+                        : gesture.isTracking
+                          ? 'Hand found'
+                          : 'Looking for hand…'}
+                  </div>
+                </div>
+              )}
+              {gesture.error && (
+                <button type="button" className="studio-secondary-btn" onClick={() => gesture.retry()}>
+                  Retry camera
+                </button>
+              )}
+            </div>
+          )}
+          {mobileSheet === 'results' && (
+            aiResult ? (
+              <div className="studio-stack">
+                <div className="rounded-xl bg-[var(--color-accent-light)] p-3 text-xs text-[var(--color-text-accent)]">
+                  {aiResult.summary}
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleApplyAll} className="studio-primary-btn flex-1">
+                    {aiResult.svgOverlay && !refineApplied ? 'Apply drawing' : 'Apply all'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenComparison}
+                    disabled={!beforeImage}
+                    className="studio-secondary-btn flex-1"
+                  >
+                    Compare
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="studio-help">Send a Refine request from Audio to see AI results here.</p>
+            )
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirmCopy.title}
+        body={confirmCopy.body}
+        confirmLabel={confirmCopy.label}
+        danger={confirm?.kind === 'clear' || confirm?.kind === 'delete'}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }
