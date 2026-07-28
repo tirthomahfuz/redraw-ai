@@ -1,8 +1,16 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
+import { cleanJsonText, generateWithModelFallback, rateLimit } from '@/lib/gemini';
 
 export async function POST(req: Request) {
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+    if (!rateLimit(`refine:${ip}`, 15, 60_000)) {
+      return NextResponse.json(
+        { error: 'Too many refine requests. Please wait a moment and try again.' },
+        { status: 429 }
+      );
+    }
+
     const { command, image } = await req.json();
 
     if (!command || !image) {
@@ -12,69 +20,73 @@ export async function POST(req: Request) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    if (!process.env.GEMINI_API_KEY) {
       return NextResponse.json(
         { error: 'GEMINI_API_KEY is not set in environment variables' },
         { status: 500 }
       );
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' });
-
-    // Parse the data url structure: data:image/png;base64,iVBOR...
-    const base64Data = image.split(',')[1];
-    const mimeType = image.split(';')[0].split(':')[1];
+    const base64Data = String(image).split(',')[1];
+    const mimeType = String(image).split(';')[0]?.split(':')[1] || 'image/png';
+    if (!base64Data) {
+      return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
+    }
 
     const prompt = `
-      Act as a drawing refinement engine. The user has provided a sketch and a command: "${command}"
-      
-      Respond purely in JSON format matching this schema:
-      {
-        "command": "the user's original command",
-        "summary": "A 1-sentence summary of what you are going to do to refine this sketch",
-        "confidence": A number between 0.0 and 1.0 representing how confident you are in understanding the command,
-        "steps": [
-          {
-            "action": "A short action identifier like 'smooth_lines', 'add_texture', 'shift_palette', 'overlay_svg'",
-            "description": "A short human-readable description of the step",
-            "icon": "An emoji representing the step"
-          }
-        ]
-      }
-      
-      Limit the steps to 3-5 logical actions.
-      Do not include markdown codeblocks (like \`\`\`json) in your response. Just return the raw JSON string.
-    `;
+Act as a multimodal drawing refinement engine.
+The user provided a sketch image and this command: "${command}"
 
-    const result = await model.generateContent([
+Return ONLY raw JSON (no markdown) matching:
+{
+  "command": "original command",
+  "summary": "1-sentence summary of the visual refinement",
+  "confidence": 0.0-1.0,
+  "steps": [
+    {
+      "action": "short_id",
+      "description": "human readable step",
+      "icon": "single emoji"
+    }
+  ],
+  "svgOverlay": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 600'>...</svg>"
+}
+
+Rules for svgOverlay:
+- Produce a refined vector interpretation of the sketch that fulfills the command.
+- Use viewBox="0 0 900 600" and dark-friendly stroke colors (#a78bfa, #c084fc, #00d2a0, #ffffff).
+- Keep background transparent (no full-canvas opaque rect).
+- Prefer clean shapes/paths that visibly improve or transform the sketch.
+- Limit to under ~80 SVG elements.
+- Include 3-5 steps describing what changed.
+`;
+
+    const { text, model } = await generateWithModelFallback([
       prompt,
-      {
-        inlineData: {
-          data: base64Data,
-          mimeType,
-        },
-      },
+      { inlineData: { data: base64Data, mimeType } },
     ]);
 
-    const text = result.response.text();
-    let parsedResult;
+    let parsed;
     try {
-      // Clean up potential markdown formatting
-      const cleanText = text.replace(/^```json\s*/, '').replace(/\s*```$/, '').trim();
-      parsedResult = JSON.parse(cleanText);
-    } catch (e) {
-      console.error('Failed to parse Gemini response as JSON:', text);
+      parsed = JSON.parse(cleanJsonText(text));
+    } catch {
+      console.error('Failed to parse Gemini refine JSON:', text.slice(0, 500));
       throw new Error('Invalid JSON format returned from Gemini');
     }
 
-    return NextResponse.json(parsedResult);
-  } catch (error: any) {
+    if (typeof parsed.svgOverlay === 'string') {
+      // Soft-sanitize: keep only svg payload if model wrapped extras
+      const match = parsed.svgOverlay.match(/<svg[\s\S]*<\/svg>/i);
+      if (match) parsed.svgOverlay = match[0];
+    }
+
+    return NextResponse.json({
+      ...parsed,
+      model,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Internal server error';
     console.error('Error processing command with Gemini:', error);
-    return NextResponse.json(
-      { error: error.message || 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

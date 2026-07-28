@@ -6,9 +6,12 @@ import { useCanvas } from '@/hooks/useCanvas';
 import { useVoice } from '@/hooks/useVoice';
 import { useHistory } from '@/hooks/useHistory';
 import { useGesture } from '@/hooks/useGesture';
-import { processCommand, applyRefinementStep } from '@/services/ai-service';
-import { parseDictationCommand, executeDictationAction } from '@/services/dictation-draw';
+import { processCommand, applyRefinementStep, applyRefinementResult } from '@/services/ai-service';
+import { resolveDictationCommand, executeDictationAction } from '@/services/dictation-draw';
 import { downloadDataUrl, formatTimestamp } from '@/lib/utils';
+import { useToast } from '@/components/Toast';
+import OnboardingCoach from '@/components/Onboarding';
+import { useStudioShortcuts } from '@/hooks/useStudioShortcuts';
 import type { RefinementResult, RefinementStep } from '@/types';
 
 const COLORS = [
@@ -106,17 +109,19 @@ export default function StudioPage() {
     canvas, tool, setTool, brushSettings, setBrushSettings,
     zoom, zoomIn, zoomOut, resetZoom,
     undo, redo, canUndo, canRedo,
-    clearCanvas, exportPNG, getThumbnail, getCanvasJSON, loadCanvasJSON,
+    clearCanvas, exportPNG, exportSVG, getThumbnail, getCanvasJSON, loadCanvasJSON,
     saveState,
   } = useCanvas(canvasElRef, canvasStageRef);
 
   const voice = useVoice();
   const history = useHistory();
+  const { push: pushToast } = useToast();
   const [gestureEnabled, setGestureEnabled] = useState(false);
   const gestureVideoRef = useRef<HTMLVideoElement>(null);
   const gesture = useGesture(canvas, gestureEnabled, gestureVideoRef);
 
   const [activePanel, setActivePanel] = useState<StudioPanel>('tools');
+  const [mobileSheet, setMobileSheet] = useState<'none' | 'tools' | 'audio' | 'more'>('none');
   const [voiceMode, setVoiceMode] = useState<VoiceMode>('draw');
   const [dictationLog, setDictationLog] = useState<string[]>([]);
   const [isDictating, setIsDictating] = useState(false);
@@ -128,12 +133,13 @@ export default function StudioPage() {
   const [beforeImage, setBeforeImage] = useState<string | null>(null);
   const [sliderPos, setSliderPos] = useState(50);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [refineApplied, setRefineApplied] = useState(false);
 
   const handleDictation = useCallback(async (text: string) => {
     if (!text.trim() || isDictating) return;
     setIsDictating(true);
     try {
-      const action = parseDictationCommand(text.trim());
+      const action = await resolveDictationCommand(text.trim());
       const summary = await executeDictationAction(action, {
         canvas: canvas.current,
         brushSettings,
@@ -144,13 +150,14 @@ export default function StudioPage() {
         clearCanvas,
         saveState,
       });
-      setDictationLog((prev) => [`“${text.trim()}” → ${summary}`, ...prev].slice(0, 8));
+      const sourceTag = action.source === 'gemini' ? ' · AI' : '';
+      setDictationLog((prev) => [`“${text.trim()}” → ${summary}${sourceTag}`, ...prev].slice(0, 8));
+      pushToast(summary, action.type === 'unknown' ? 'warning' : 'success');
     } catch (err) {
       console.error('Dictation draw error:', err);
-      setDictationLog((prev) => [
-        `Failed: ${err instanceof Error ? err.message : 'Could not draw'}`,
-        ...prev,
-      ].slice(0, 8));
+      const msg = err instanceof Error ? err.message : 'Could not draw';
+      setDictationLog((prev) => [`Failed: ${msg}`, ...prev].slice(0, 8));
+      pushToast(msg, 'error');
     } finally {
       setIsDictating(false);
     }
@@ -164,12 +171,14 @@ export default function StudioPage() {
     redo,
     clearCanvas,
     saveState,
+    pushToast,
   ]);
 
   const handleSendCommand = useCallback(async (text: string) => {
     if (!text.trim() || isProcessing) return;
     setIsProcessing(true);
     setAiError(null);
+    setRefineApplied(false);
 
     const before = exportPNG();
     if (before) setBeforeImage(before);
@@ -178,13 +187,32 @@ export default function StudioPage() {
       if (!before) throw new Error('Failed to get canvas image');
       const result = await processCommand(text.trim(), before);
       setAiResult(result);
+
+      if (result.svgOverlay && canvas.current) {
+        const { appliedSvg } = await applyRefinementResult(canvas.current, result);
+        if (appliedSvg) {
+          saveState();
+          setRefineApplied(true);
+          setAiResult({
+            ...result,
+            steps: result.steps.map((s) => ({ ...s, applied: true })),
+          });
+          pushToast('AI drawing applied to the canvas', 'success');
+        } else {
+          pushToast(result.summary || 'AI analysis ready', 'info');
+        }
+      } else {
+        pushToast(result.summary || 'AI analysis ready — apply steps', 'info');
+      }
     } catch (err) {
       console.error('AI processing error:', err);
-      setAiError(err instanceof Error ? err.message : 'AI refinement failed');
+      const msg = err instanceof Error ? err.message : 'AI refinement failed';
+      setAiError(msg);
+      pushToast(msg, 'error');
     } finally {
       setIsProcessing(false);
     }
-  }, [isProcessing, exportPNG]);
+  }, [isProcessing, exportPNG, canvas, saveState, pushToast]);
 
   const handleVoiceOrText = useCallback(async (text: string) => {
     if (voiceMode === 'draw') {
@@ -197,6 +225,7 @@ export default function StudioPage() {
   const handleApplyStep = useCallback(async (step: RefinementStep) => {
     if (!canvas.current) return;
     await applyRefinementStep(canvas.current, step);
+    saveState();
     setAiResult((prev) => {
       if (!prev) return null;
       return {
@@ -206,16 +235,29 @@ export default function StudioPage() {
         ),
       };
     });
-  }, [canvas]);
+  }, [canvas, saveState]);
 
   const handleApplyAll = useCallback(async () => {
     if (!aiResult || !canvas.current) return;
+    if (aiResult.svgOverlay && !refineApplied) {
+      const { appliedSvg } = await applyRefinementResult(canvas.current, aiResult);
+      if (appliedSvg) {
+        saveState();
+        setRefineApplied(true);
+        setAiResult({
+          ...aiResult,
+          steps: aiResult.steps.map((s) => ({ ...s, applied: true })),
+        });
+        pushToast('AI drawing applied', 'success');
+        return;
+      }
+    }
     for (const step of aiResult.steps) {
       if (!step.applied) {
         await handleApplyStep(step);
       }
     }
-  }, [aiResult, canvas, handleApplyStep]);
+  }, [aiResult, canvas, handleApplyStep, refineApplied, saveState, pushToast]);
 
   useEffect(() => {
     if (!voice.finalTranscript) return;
@@ -228,14 +270,25 @@ export default function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice.finalTranscript]);
 
+  useEffect(() => {
+    if (voice.error) pushToast(voice.error, 'error');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice.error]);
+
+  useEffect(() => {
+    if (gesture.error) pushToast(gesture.error, 'error');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gesture.error]);
+
   const handleSave = useCallback(() => {
     const json = getCanvasJSON();
     const thumb = getThumbnail();
     if (json && thumb) {
       history.saveEntry(`Sketch ${history.entries.length + 1}`, json, thumb);
       setActivePanel('history');
+      pushToast('Sketch saved to history', 'success');
     }
-  }, [getCanvasJSON, getThumbnail, history]);
+  }, [getCanvasJSON, getThumbnail, history, pushToast]);
 
   const handleLoadEntry = useCallback((entry: { data: string }) => {
     loadCanvasJSON(entry.data);
@@ -245,11 +298,41 @@ export default function StudioPage() {
     const dataUrl = exportPNG();
     if (dataUrl) {
       downloadDataUrl(dataUrl, `redraw-ai-sketch-${Date.now()}.png`);
+      pushToast('PNG downloaded', 'success');
     }
-  }, [exportPNG]);
+  }, [exportPNG, pushToast]);
+
+  const handleExportSvg = useCallback(() => {
+    const svg = exportSVG();
+    if (!svg) {
+      pushToast('SVG export failed', 'error');
+      return;
+    }
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    downloadDataUrl(url, `redraw-ai-sketch-${Date.now()}.svg`);
+    URL.revokeObjectURL(url);
+    pushToast('SVG downloaded', 'success');
+  }, [exportSVG, pushToast]);
+
+  useStudioShortcuts({
+    setBrush: () => setTool('brush'),
+    setEraser: () => setTool('eraser'),
+    brushSmaller: () =>
+      setBrushSettings((s) => ({ ...s, size: Math.max(1, s.size - 1) })),
+    brushLarger: () =>
+      setBrushSettings((s) => ({ ...s, size: Math.min(30, s.size + 1) })),
+    undo,
+    redo,
+    save: handleSave,
+    exportPng: handleExport,
+    clear: clearCanvas,
+  });
 
   return (
     <div className="studio-shell">
+      <OnboardingCoach />
+
       {/* Far-left icon rail */}
       <aside className="studio-rail">
         <Link href="/" className="studio-rail-brand" title="ReDraw AI">
@@ -526,12 +609,19 @@ export default function StudioPage() {
 
           <div className="flex items-center gap-2">
             <button onClick={handleSave} className="studio-secondary-btn">Save</button>
-            <button onClick={handleExport} className="studio-secondary-btn">Export</button>
+            <button onClick={handleExport} className="studio-secondary-btn">PNG</button>
+            <button onClick={handleExportSvg} className="studio-secondary-btn">SVG</button>
             <button onClick={clearCanvas} className="studio-secondary-btn text-[var(--color-error)]">Clear</button>
           </div>
         </header>
 
         <div className="studio-canvas-frame">
+          {isProcessing && (
+            <div className="studio-refine-overlay" role="status">
+              <div className="studio-refine-spinner" />
+              <p>Gemini is refining your sketch…</p>
+            </div>
+          )}
           {showComparison && beforeImage ? (
             <div className="studio-compare">
               <img
@@ -697,7 +787,9 @@ export default function StudioPage() {
                   ))}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={handleApplyAll} className="studio-primary-btn flex-1">Apply all</button>
+                  <button onClick={handleApplyAll} className="studio-primary-btn flex-1">
+                    {aiResult.svgOverlay && !refineApplied ? 'Apply drawing' : 'Apply all'}
+                  </button>
                   <button
                     onClick={() => setShowComparison(true)}
                     disabled={!beforeImage}
@@ -706,6 +798,9 @@ export default function StudioPage() {
                     Compare
                   </button>
                 </div>
+                {aiResult.model && (
+                  <p className="studio-help mt-2">Model: {aiResult.model}</p>
+                )}
               </div>
             ) : (
               <p className="studio-help">
@@ -715,6 +810,120 @@ export default function StudioPage() {
           </div>
         </section>
       </aside>
+
+      {/* Mobile compact controls */}
+      <div className="studio-mobile-bar">
+        <button
+          type="button"
+          className={`studio-mobile-tab ${mobileSheet === 'tools' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'tools' ? 'none' : 'tools'))}
+        >
+          Tools
+        </button>
+        <button
+          type="button"
+          className={`studio-mobile-tab ${mobileSheet === 'audio' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'audio' ? 'none' : 'audio'))}
+        >
+          Audio
+        </button>
+        <button
+          type="button"
+          className={`studio-mobile-tab ${mobileSheet === 'more' ? 'is-active' : ''}`}
+          onClick={() => setMobileSheet((s) => (s === 'more' ? 'none' : 'more'))}
+        >
+          More
+        </button>
+        <button
+          type="button"
+          className={`studio-mobile-tab ${voice.isListening ? 'is-live' : ''}`}
+          onClick={voice.isListening ? () => voice.stopListening() : () => voice.startListening()}
+        >
+          {voice.isListening ? 'Stop' : 'Mic'}
+        </button>
+      </div>
+
+      {mobileSheet !== 'none' && (
+        <div className="studio-mobile-sheet">
+          <div className="studio-mobile-sheet-head">
+            <strong>{mobileSheet === 'tools' ? 'Tools' : mobileSheet === 'audio' ? 'Audio' : 'More'}</strong>
+            <button type="button" className="btn-icon" onClick={() => setMobileSheet('none')}>✕</button>
+          </div>
+          {mobileSheet === 'tools' && (
+            <div className="studio-stack">
+              <div className="studio-tool-grid">
+                <button className={`studio-tool ${tool === 'brush' ? 'is-active' : ''}`} onClick={() => setTool('brush')}>Brush</button>
+                <button className={`studio-tool ${tool === 'eraser' ? 'is-active' : ''}`} onClick={() => setTool('eraser')}>Eraser</button>
+                <button className={`studio-tool ${tool === 'select' ? 'is-active' : ''}`} onClick={() => setTool('select')}>Select</button>
+              </div>
+              <input
+                type="range"
+                min="1"
+                max="30"
+                value={brushSettings.size}
+                onChange={(e) => setBrushSettings({ ...brushSettings, size: parseInt(e.target.value) })}
+                className="w-full accent-[var(--color-accent)]"
+              />
+              <div className="studio-color-grid">
+                {COLORS.map((color) => (
+                  <button
+                    key={color}
+                    className={`studio-swatch ${brushSettings.color === color ? 'is-active' : ''}`}
+                    style={{ backgroundColor: color }}
+                    onClick={() => setBrushSettings({ ...brushSettings, color })}
+                    aria-label={`Color ${color}`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {mobileSheet === 'audio' && (
+            <div className="studio-stack">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1">
+                <button type="button" className={`studio-mini-tab ${voiceMode === 'draw' ? 'is-active' : ''}`} onClick={() => setVoiceMode('draw')}>Dictate</button>
+                <button type="button" className={`studio-mini-tab ${voiceMode === 'refine' ? 'is-active' : ''}`} onClick={() => setVoiceMode('refine')}>Refine</button>
+              </div>
+              <input
+                type="text"
+                value={commandInput}
+                onChange={(e) => setCommandInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    void handleVoiceOrText(commandInput);
+                    setCommandInput('');
+                    setMobileSheet('none');
+                  }
+                }}
+                placeholder={voiceMode === 'draw' ? 'draw a green triangle…' : 'make this cleaner…'}
+                className="studio-input"
+              />
+              <button
+                type="button"
+                className="studio-primary-btn"
+                disabled={!commandInput.trim() || isProcessing || isDictating}
+                onClick={() => {
+                  void handleVoiceOrText(commandInput);
+                  setCommandInput('');
+                  setMobileSheet('none');
+                }}
+              >
+                {voiceMode === 'draw' ? 'Draw' : 'Send'}
+              </button>
+            </div>
+          )}
+          {mobileSheet === 'more' && (
+            <div className="studio-stack">
+              <button type="button" className="studio-secondary-btn" onClick={() => { setGestureEnabled((v) => !v); setActivePanel('gesture'); }}>
+                {gestureEnabled ? 'Stop camera' : 'Start camera gestures'}
+              </button>
+              <button type="button" className="studio-secondary-btn" onClick={handleSave}>Save sketch</button>
+              <button type="button" className="studio-secondary-btn" onClick={handleExport}>Export PNG</button>
+              <button type="button" className="studio-secondary-btn" onClick={handleExportSvg}>Export SVG</button>
+              <button type="button" className="studio-secondary-btn text-[var(--color-error)]" onClick={clearCanvas}>Clear canvas</button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -53,6 +53,9 @@ export interface RefinementResult {
   steps: RefinementStep[];
   summary: string;
   confidence: number;
+  /** Optional Gemini-generated SVG applied as a canvas overlay */
+  svgOverlay?: string;
+  model?: string;
 }
 
 export interface AIResponse {

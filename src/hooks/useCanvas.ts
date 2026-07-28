@@ -58,7 +58,11 @@ export function useCanvas(
       canvas.wrapperEl.style.height = `${height}px`;
     }
     canvas.calcOffset();
-    canvas.requestRenderAll?.() ?? canvas.renderAll();
+    if (typeof canvas.requestRenderAll === 'function') {
+      canvas.requestRenderAll();
+    } else {
+      canvas.renderAll();
+    }
     setCanvasSize({ width, height });
   }, [containerRef]);
 
@@ -83,6 +87,8 @@ export function useCanvas(
         width,
         height,
         selection: false,
+        allowTouchScrolling: false,
+        enableRetinaScaling: true,
       });
 
       const brush = new fabric.PencilBrush(canvas);
@@ -90,12 +96,24 @@ export function useCanvas(
       brush.width = 4;
       canvas.freeDrawingBrush = brush;
 
+      // Touch-friendly drawing on phones / iPad
+      if (canvas.upperCanvasEl) {
+        canvas.upperCanvasEl.style.touchAction = 'none';
+      }
+      if (canvas.lowerCanvasEl) {
+        canvas.lowerCanvasEl.style.touchAction = 'none';
+      }
+      if (canvas.wrapperEl) {
+        canvas.wrapperEl.style.touchAction = 'none';
+      }
+
       fabricRef.current = canvas;
       setCanvasSize({ width, height });
 
       const initialJson = JSON.stringify(canvas.toJSON());
       undoStack.current = [initialJson];
 
+      // One undo entry per completed stroke (brush, eraser, or gesture)
       canvas.on('path:created', () => {
         saveState();
       });
@@ -187,6 +205,16 @@ export function useCanvas(
     return fabricRef.current.toDataURL({ format: 'png', multiplier: 2 });
   }, []);
 
+  const exportSVG = useCallback((): string | null => {
+    if (!fabricRef.current) return null;
+    try {
+      return fabricRef.current.toSVG();
+    } catch (error) {
+      console.warn('SVG export failed:', error);
+      return null;
+    }
+  }, []);
+
   const getThumbnail = useCallback((): string | null => {
     if (!fabricRef.current) return null;
     return fabricRef.current.toDataURL({ format: 'png', multiplier: 0.3 });
@@ -241,6 +269,7 @@ export function useCanvas(
     canRedo,
     clearCanvas,
     exportPNG,
+    exportSVG,
     getThumbnail,
     getCanvasJSON,
     loadCanvasJSON,
