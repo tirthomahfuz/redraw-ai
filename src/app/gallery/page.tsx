@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import BeforeAfterSlider from '@/components/BeforeAfterSlider';
 
 interface GalleryExample {
@@ -185,6 +186,17 @@ const examples: GalleryExample[] = [
 ];
 
 export default function GalleryPage() {
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    const el = document.getElementById(`example-${hash}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('gallery-example-focus');
+      window.setTimeout(() => el.classList.remove('gallery-example-focus'), 1800);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -201,6 +213,7 @@ export default function GalleryPage() {
           {examples.map((example) => (
             <div
               key={example.id}
+              id={`example-${example.id}`}
               className="group overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] transition-all hover:border-[var(--color-accent)]/30"
             >
               <BeforeAfterSlider
@@ -211,7 +224,11 @@ export default function GalleryPage() {
 
               <div className="p-5">
                 <div className="mb-2 flex items-start justify-between gap-3">
-                  <h3 className="text-lg font-semibold">{example.title}</h3>
+                  <h3 className="text-lg font-semibold">
+                    <a href={`#${example.id}`} className="hover:text-[var(--color-text-accent)]">
+                      {example.title}
+                    </a>
+                  </h3>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {example.tags.map((tag) => (
                       <span

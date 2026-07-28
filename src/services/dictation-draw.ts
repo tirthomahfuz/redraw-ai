@@ -35,7 +35,10 @@ export interface DictationAction {
   tool?: 'brush' | 'eraser';
   size?: 'small' | 'medium' | 'large';
   position?: 'center' | 'left' | 'right' | 'top' | 'bottom';
+  /** Optional Gemini freeform SVG illustration */
+  svg?: string;
   summary: string;
+  source?: 'local' | 'gemini';
 }
 
 const COLOR_MAP: Record<string, string> = {
@@ -267,6 +270,58 @@ export interface DictationDrawContext {
   saveState: () => void;
 }
 
+const VALID_TYPES = new Set<DictationActionType>([
+  'draw',
+  'write',
+  'set_color',
+  'set_brush',
+  'set_tool',
+  'undo',
+  'redo',
+  'clear',
+  'unknown',
+]);
+
+/**
+ * Resolve dictation via Gemini when available; fall back to the local parser.
+ */
+export async function resolveDictationCommand(raw: string): Promise<DictationAction> {
+  const local = parseDictationCommand(raw);
+
+  try {
+    const response = await fetch('/api/dictate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: raw }),
+    });
+
+    if (!response.ok) return { ...local, source: 'local' };
+
+    const data = await response.json();
+    const type = VALID_TYPES.has(data.type) ? (data.type as DictationActionType) : 'unknown';
+
+    if (type === 'unknown' && local.type !== 'unknown') {
+      return { ...local, source: 'local' };
+    }
+
+    return {
+      type,
+      shape: data.shape,
+      text: data.text,
+      color: data.color,
+      brushSize: data.brushSize,
+      tool: data.tool,
+      size: data.size,
+      position: data.position,
+      svg: typeof data.svg === 'string' ? data.svg : undefined,
+      summary: data.summary || local.summary,
+      source: 'gemini',
+    };
+  } catch {
+    return { ...local, source: 'local' };
+  }
+}
+
 /**
  * Execute a parsed dictation action against the Fabric canvas.
  */
@@ -328,6 +383,14 @@ export async function executeDictationAction(
       return action.summary;
     }
     case 'draw': {
+      if (action.svg && canvas) {
+        const { applySvgOverlay } = await import('@/services/ai-service');
+        const ok = await applySvgOverlay(canvas, action.svg);
+        if (ok) {
+          ctx.saveState();
+          return action.summary || 'Drew AI illustration';
+        }
+      }
       await drawShape(action, ctx);
       return action.summary;
     }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import AppChrome from '@/components/layout/AppChrome';
+import Providers from '@/components/Providers';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -31,7 +31,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col">
-        <AppChrome>{children}</AppChrome>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
