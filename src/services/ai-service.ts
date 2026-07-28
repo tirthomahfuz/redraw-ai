@@ -123,28 +123,57 @@ function applyStepEffects(
 /**
  * Send a refine command + canvas image to Gemini and return structured steps + SVG.
  */
-export async function processCommand(command: string, image: string): Promise<RefinementResult> {
-  const response = await fetch('/api/refine', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ command, image }),
-  });
+export async function processCommand(
+  command: string,
+  image: string,
+  options?: { signal?: AbortSignal; timeoutMs?: number }
+): Promise<RefinementResult> {
+  const timeoutMs = options?.timeoutMs ?? 45_000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.error || 'Failed to process command with AI');
+  const onAbort = () => controller.abort();
+  options?.signal?.addEventListener('abort', onAbort);
+
+  try {
+    const response = await fetch('/api/refine', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command, image }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+      const status = response.status;
+      if (status === 429) {
+        throw new Error('Too many refine requests — wait a moment and try again.');
+      }
+      if (status >= 500 && /GEMINI_API_KEY|not set/i.test(String(errorData?.error || ''))) {
+        throw new Error('AI is not configured on this deployment (missing API key).');
+      }
+      throw new Error(errorData?.error || 'Failed to process command with AI');
+    }
+
+    const data = await response.json();
+
+    return {
+      command: data.command || command,
+      steps: addStepIds(data.steps || []),
+      summary: data.summary || 'Processing complete',
+      confidence: typeof data.confidence === 'number' ? data.confidence : 0.8,
+      svgOverlay: typeof data.svgOverlay === 'string' ? data.svgOverlay : undefined,
+      model: data.model,
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('Refine cancelled or timed out.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    options?.signal?.removeEventListener('abort', onAbort);
   }
-
-  const data = await response.json();
-
-  return {
-    command: data.command || command,
-    steps: addStepIds(data.steps || []),
-    summary: data.summary || 'Processing complete',
-    confidence: typeof data.confidence === 'number' ? data.confidence : 0.8,
-    svgOverlay: typeof data.svgOverlay === 'string' ? data.svgOverlay : undefined,
-    model: data.model,
-  };
 }
 
 /**

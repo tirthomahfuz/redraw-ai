@@ -289,8 +289,13 @@ export function useGesture(
 
         const indexTip = landmarks[8];
         // Mirror X so moving your hand right moves the cursor right (selfie camera).
-        const rawX = (1 - indexTip.x) * canvas.getWidth();
-        const rawY = indexTip.y * canvas.getHeight();
+        const zoom = typeof canvas.getZoom === 'function' ? canvas.getZoom() || 1 : 1;
+        const vpt = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+        const rawScreenX = (1 - indexTip.x) * canvas.getWidth();
+        const rawScreenY = indexTip.y * canvas.getHeight();
+        // Convert screen → canvas space accounting for zoom/pan
+        const rawX = (rawScreenX - vpt[4]) / zoom;
+        const rawY = (rawScreenY - vpt[5]) / zoom;
 
         if (!smoothedRef.current) {
           smoothedRef.current = { x: rawX, y: rawY };
@@ -339,7 +344,10 @@ export function useGesture(
             ...prev,
             isTracking: true,
             isDrawing: isDrawingRef.current,
-            fingerPosition: { x, y },
+            fingerPosition: {
+              x: x * zoom + vpt[4],
+              y: y * zoom + vpt[5],
+            },
             error: null,
           }));
         }

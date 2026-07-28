@@ -283,16 +283,35 @@ const VALID_TYPES = new Set<DictationActionType>([
 ]);
 
 /**
- * Resolve dictation via Gemini when available; fall back to the local parser.
+ * Resolve dictation offline-first for known commands; only call Gemini for unknown/freeform.
  */
 export async function resolveDictationCommand(raw: string): Promise<DictationAction> {
   const local = parseDictationCommand(raw);
+
+  // Instant local path for commands that never need Gemini
+  if (
+    local.type === 'undo' ||
+    local.type === 'redo' ||
+    local.type === 'clear' ||
+    local.type === 'set_tool' ||
+    local.type === 'set_color' ||
+    local.type === 'set_brush' ||
+    (local.type === 'write' && local.text) ||
+    (local.type === 'draw' && local.shape)
+  ) {
+    return { ...local, source: 'local' };
+  }
+
+  // Freeform / unknown → try Gemini with a short timeout
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const response = await fetch('/api/dictate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ command: raw }),
+      signal: controller.signal,
     });
 
     if (!response.ok) return { ...local, source: 'local' };
@@ -319,6 +338,8 @@ export async function resolveDictationCommand(raw: string): Promise<DictationAct
     };
   } catch {
     return { ...local, source: 'local' };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -410,8 +431,8 @@ async function drawShape(action: DictationAction, ctx: DictationDrawContext) {
     stroke: color,
     fill: 'transparent',
     strokeWidth,
-    selectable: false,
-    evented: false,
+    selectable: true,
+    evented: true,
     originX: 'center' as const,
     originY: 'center' as const,
   };
