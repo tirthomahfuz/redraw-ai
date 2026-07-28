@@ -24,7 +24,7 @@ Traditional creative tools treat drawing and commands as separate workflows. ReD
 ### Interactive Drawing Canvas
 - Full drawing environment powered by **Fabric.js**
 - Brush, eraser, adjustable size, color picker
-- Undo/redo, clear canvas, export as PNG
+- Undo/redo, confirmed clear canvas, export as PNG or SVG
 - Zoom and pan controls
 - Responsive canvas scaling
 
@@ -53,9 +53,10 @@ Traditional creative tools treat drawing and commands as separate workflows. ReD
 - Side-by-side view of what changed after AI refinement
 
 ### Session History
-- Sketches are automatically saved to browser local storage
-- Thumbnail previews of each saved session
+- Drafts autosave to browser `localStorage`
+- **Save** pins a thumbnail snapshot to History
 - Reopening or deleting previous sketches is straightforward
+- Canvas exports are available as PNG and SVG
 
 ### Gallery
 - A collection of before-and-after example transformations
