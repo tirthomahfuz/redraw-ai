@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ReDraw AI — Product Presentation</title>
+  <style>
+    @page {
+      size: 13.333in 7.5in;
+      margin: 0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0b14;
+      --panel: #141422;
+      --card: #1a1a2a;
+      --border: rgba(255,255,255,0.08);
+      --text: #f0f0f5;
+      --muted: #9aa0b8;
+      --accent: #8b7cf7;
+      --accent-2: #c084fc;
+      --success: #00d2a0;
+      --warn: #f5a623;
+    }
+
+    html, body {
+      background: #000;
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Helvetica, Arial, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .slide {
+      width: 13.333in;
+      height: 7.5in;
+      page-break-after: always;
+      break-after: page;
+      position: relative;
+      overflow: hidden;
+      padding: 0.7in 0.8in;
+      background:
+        radial-gradient(ellipse at top left, rgba(108,92,231,0.28), transparent 42%),
+        radial-gradient(ellipse at bottom right, rgba(192,132,252,0.16), transparent 40%),
+        var(--bg);
+    }
+
+    .slide:last-child { page-break-after: auto; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 54px;
+      line-height: 1.05;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      max-width: 10.5in;
+    }
+
+    h2 {
+      font-size: 38px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+
+    h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    p, li {
+      font-size: 18px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .lead {
+      margin-top: 22px;
+      font-size: 22px;
+      max-width: 9.5in;
+      color: #c9cce0;
+    }
+
+    .footer {
+      position: absolute;
+      left: 0.8in;
+      right: 0.8in;
+      bottom: 0.38in;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #6f738a;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #6c5ce7, #c084fc);
+      color: white;
+      font-weight: 800;
+      font-size: 20px;
+      box-shadow: 0 10px 30px rgba(108,92,231,0.35);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-top: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      backdrop-filter: blur(8px);
+    }
+
+    .card strong {
+      display: block;
+      color: white;
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(139,124,247,0.18);
+      color: #d6ccff;
+      font-size: 13px;
+      font-weight: 700;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    .steps {
+      counter-reset: step;
+      list-style: none;
+      margin-top: 18px;
+    }
+
+    .steps li {
+      position: relative;
+      padding: 16px 16px 16px 70px;
+      margin-bottom: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      color: #cfd2e6;
+    }
+
+    .steps li::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #6c5ce7, #c084fc);
+      color: white;
+      font-weight: 800;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+      font-size: 16px;
+    }
+
+    .table th, .table td {
+      text-align: left;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table th {
+      color: #d8dbf0;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .table td { color: var(--muted); }
+    .table td:first-child { color: white; font-weight: 650; }
+
+    .quote {
+      margin-top: 28px;
+      font-size: 28px;
+      line-height: 1.35;
+      color: white;
+      font-weight: 700;
+      max-width: 10in;
+    }
+
+    .layout-demo {
+      display: grid;
+      grid-template-columns: 48px 140px 1fr 150px;
+      gap: 10px;
+      height: 4.4in;
+      margin-top: 18px;
+    }
+
+    .layout-demo > div {
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .layout-demo .center {
+      background:
+        linear-gradient(180deg, rgba(108,92,231,0.15), rgba(18,18,31,0.9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .big-stat {
+      font-size: 42px;
+      font-weight: 800;
+      color: white;
+      letter-spacing: -0.03em;
+    }
+
+    .title-slide h1 {
+      font-size: 72px;
+      background: linear-gradient(90deg, #ffffff, #c084fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .cta-url {
+      margin-top: 28px;
+      font-size: 24px;
+      color: white;
+      font-weight: 700;
+    }
+
+    ul.clean {
+      margin-top: 10px;
+      padding-left: 18px;
+    }
+
+    ul.clean li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Title -->
+  <section class="slide title-slide">
+    <div class="eyebrow"><span class="brand-mark">R</span> Product Presentation</div>
+    <h1>ReDraw AI</h1>
+    <p class="lead">A multimodal creative whiteboard where users draw with a brush, dictate shapes with voice, sketch with hand gestures, and refine ideas with AI — all in one browser Studio.</p>
+    <div style="margin-top:34px;">
+      <span class="pill">Next.js 16</span>
+      <span class="pill">TypeScript</span>
+      <span class="pill">Fabric.js</span>
+      <span class="pill">Web Speech API</span>
+      <span class="pill">MediaPipe</span>
+      <span class="pill">Gemini 2.5 Flash</span>
+    </div>
+    <div class="cta-url">https://redraw-ai.vercel.app</div>
+    <div class="footer"><span>ReDraw AI</span><span>01 / 14</span></div>
+  </section>
+
+  <!-- 2. Agenda -->
+  <section class="slide">
+    <div class="eyebrow">Agenda</div>
+    <h2>What we’ll cover</h2>
+    <div class="grid-2">
+      <div class="card">
+        <strong>01 — Problem & Vision</strong>
+        <p>Why multimodal creation matters</p>
+      </div>
+      <div class="card">
+        <strong>02 — Product Experience</strong>
+        <p>Studio layout, modes, and user flow</p>
+      </div>
+      <div class="card">
+        <strong>03 — Core Capabilities</strong>
+        <p>Draw, dictate, gesture, refine</p>
+      </div>
+      <div class="card">
+        <strong>04 — Tech & Architecture</strong>
+        <p>Languages, stack, system design</p>
+      </div>
+      <div class="card">
+        <strong>05 — Positioning</strong>
+        <p>Market context and differentiators</p>
+      </div>
+      <div class="card">
+        <strong>06 — Demo & Next Steps</strong>
+        <p>Live product and roadmap</p>
+      </div>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>02 / 14</span></div>
+  </section>
+
+  <!-- 3. Problem -->
+  <section class="slide">
+    <div class="eyebrow">The Problem</div>
+    <h2>Creative tools still force separate workflows</h2>
+    <div class="grid-3">
+      <div class="card">
+        <strong>Draw here</strong>
+        <p>Traditional canvases focus on mouse/stylus input only.</p>
+      </div>
+      <div class="card">
+        <strong>Prompt elsewhere</strong>
+        <p>AI tools ask users to leave the canvas and type text prompts.</p>
+      </div>
+      <div class="card">
+        <strong>Context gets lost</strong>
+        <p>Speech, gesture, and sketch rarely work together in one real-time loop.</p>
+      </div>
+    </div>
+    <p class="quote">People think with their hands and their voice — tools should too.</p>
+    <div class="footer"><span>ReDraw AI</span><span>03 / 14</span></div>
+  </section>
+
+  <!-- 4. Vision -->
+  <section class="slide">
+    <div class="eyebrow">Vision</div>
+    <h2>One Studio. Three input modes. One creative flow.</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="big-stat">Draw</div>
+        <p style="margin-top:10px;">Brush, eraser, colors, undo/redo, export</p>
+      </div>
+      <div class="card">
+        <div class="big-stat">Speak</div>
+        <p style="margin-top:10px;">Dictate shapes/text or ask AI to refine</p>
+      </div>
+      <div class="card">
+        <div class="big-stat">Gesture</div>
+        <p style="margin-top:10px;">Point with your index finger via webcam</p>
+      </div>
+    </div>
+    <p class="lead">ReDraw AI turns speech and hand motion into first-class drawing tools, then uses Gemini to help refine the sketch.</p>
+    <div class="footer"><span>ReDraw AI</span><span>04 / 14</span></div>
+  </section>
+
+  <!-- 5. Positioning -->
+  <section class="slide">
+    <div class="eyebrow">Positioning</div>
+    <h2>How to mark the product</h2>
+    <p class="lead" style="margin-top:0;margin-bottom:22px;">Not just an AI image generator — a real-time workspace where speech and hand motion become drawing tools.</p>
+    <div class="grid-2">
+      <div class="card">
+        <strong>One-liner</strong>
+        <p>Sketch with your voice, hand, or brush — then refine with AI.</p>
+      </div>
+      <div class="card">
+        <strong>Category</strong>
+        <p>Multimodal creative whiteboard / HCI demo product</p>
+      </div>
+      <div class="card">
+        <strong>Audience</strong>
+        <p>Designers, developers, students, portfolio reviewers</p>
+      </div>
+      <div class="card">
+        <strong>Signature feature</strong>
+        <p>Dictate & Draw + Gesture Drawing + AI Refine in one Studio</p>
+      </div>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>05 / 14</span></div>
+  </section>
+
+  <!-- 6. Pages -->
+  <section class="slide">
+    <div class="eyebrow">Product Map</div>
+    <h2>Site structure</h2>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Page</th>
+          <th>Purpose</th>
+          <th>What users get</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Home `/`</td>
+          <td>Landing & pitch</td>
+          <td>Brand story, features, CTA into Studio</td>
+        </tr>
+        <tr>
+          <td>Studio `/studio`</td>
+          <td>Main workspace</td>
+          <td>Full-bleed canvas, audio, camera, AI panel</td>
+        </tr>
+        <tr>
+          <td>Gallery `/gallery`</td>
+          <td>Examples</td>
+          <td>Before/after transformations</td>
+        </tr>
+        <tr>
+          <td>About `/about`</td>
+          <td>Concept</td>
+          <td>Why multimodal creativity matters</td>
+        </tr>
+        <tr>
+          <td>FAQ `/faq`</td>
+          <td>Support</td>
+          <td>Voice, browser, gesture, export answers</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="footer"><span>ReDraw AI</span><span>06 / 14</span></div>
+  </section>
+
+  <!-- 7. Studio Layout -->
+  <section class="slide">
+    <div class="eyebrow">Studio UX</div>
+    <h2>Discord-style workspace, canvas first</h2>
+    <div class="layout-demo">
+      <div>
+        <strong style="color:white;display:block;margin-bottom:8px;">Rail</strong>
+        Home<br/>Studio<br/>Gallery<br/>About<br/>FAQ
+      </div>
+      <div>
+        <strong style="color:white;display:block;margin-bottom:8px;">Left Sidebar</strong>
+        Tools<br/>Camera<br/>History<br/><br/>Audio dock<br/>Waveform + Mic
+      </div>
+      <div class="center">Full Canvas Stage</div>
+      <div>
+        <strong style="color:white;display:block;margin-bottom:8px;">Right Panel</strong>
+        Dictate / Refine<br/>Command chips<br/>AI steps<br/>Compare
+      </div>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>07 / 14</span></div>
+  </section>
+
+  <!-- 8. Features -->
+  <section class="slide">
+    <div class="eyebrow">Capabilities</div>
+    <h2>Core feature set</h2>
+    <div class="grid-4">
+      <div class="card">
+        <strong>Canvas</strong>
+        <p>Brush, eraser, select, size, color, zoom, undo/redo, PNG export</p>
+      </div>
+      <div class="card">
+        <strong>Dictate & Draw</strong>
+        <p>“draw a red circle”, “write hello”, “undo”, “use blue”</p>
+      </div>
+      <div class="card">
+        <strong>Gesture Draw</strong>
+        <p>Index-finger tracking via webcam on laptop and iPhone</p>
+      </div>
+      <div class="card">
+        <strong>AI Refine</strong>
+        <p>Gemini reads sketch + command and returns applyable steps</p>
+      </div>
+      <div class="card">
+        <strong>Compare</strong>
+        <p>Before/after slider after refinements</p>
+      </div>
+      <div class="card">
+        <strong>History</strong>
+        <p>Local saves with thumbnails in the browser</p>
+      </div>
+      <div class="card">
+        <strong>Gallery</strong>
+        <p>Example transformations for storytelling</p>
+      </div>
+      <div class="card">
+        <strong>Responsive Studio</strong>
+        <p>Canvas resizes to fill the center stage</p>
+      </div>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>08 / 14</span></div>
+  </section>
+
+  <!-- 9. User flow -->
+  <section class="slide">
+    <div class="eyebrow">User Flow</div>
+    <h2>From blank canvas to refined idea</h2>
+    <ol class="steps">
+      <li>Open Studio and sketch freely with brush, voice, or camera gestures.</li>
+      <li>Use Dictate & Draw to place shapes/text (“draw a house on the left”).</li>
+      <li>Switch to AI Refine and say something like “make this cleaner.”</li>
+      <li>Apply refinement steps one-by-one or all at once, then compare.</li>
+      <li>Save to history or export a high-resolution PNG.</li>
+    </ol>
+    <div class="footer"><span>ReDraw AI</span><span>09 / 14</span></div>
+  </section>
+
+  <!-- 10. Tech stack / languages -->
+  <section class="slide">
+    <div class="eyebrow">Technology</div>
+    <h2>Languages & stack</h2>
+    <p class="lead" style="margin-top:0;margin-bottom:18px;">
+      ReDraw AI is built primarily in <strong style="color:white;">TypeScript</strong> and <strong style="color:white;">JavaScript</strong>, with the UI written in <strong style="color:white;">React / Next.js (TSX)</strong> and styled through <strong style="color:white;">CSS + Tailwind</strong>. Drawing runs on Fabric.js, voice uses the Web Speech API, gestures use MediaPipe Hands, and AI refinement calls Gemini from a Next.js API route.
+    </p>
+    <table class="table">
+      <thead>
+        <tr><th>Layer</th><th>Technology</th><th>Role</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>App framework</td><td>Next.js 16 + React 19</td><td>Pages, Studio UI, routing</td></tr>
+        <tr><td>Language</td><td>TypeScript</td><td>Type-safe product logic</td></tr>
+        <tr><td>Styling</td><td>Tailwind CSS 4 + custom CSS</td><td>Discord-style Studio design system</td></tr>
+        <tr><td>Canvas</td><td>Fabric.js 7</td><td>Drawing engine & brush strokes</td></tr>
+        <tr><td>Voice</td><td>Web Speech API</td><td>Dictation and refine commands</td></tr>
+        <tr><td>Gestures</td><td>MediaPipe Hands</td><td>Finger tracking via camera</td></tr>
+        <tr><td>AI</td><td>Gemini 2.5 Flash</td><td>Sketch + prompt interpretation</td></tr>
+        <tr><td>Hosting</td><td>Vercel</td><td>Production deployment</td></tr>
+      </tbody>
+    </table>
+    <div class="footer"><span>ReDraw AI</span><span>10 / 14</span></div>
+  </section>
+
+  <!-- 11. Architecture -->
+  <section class="slide">
+    <div class="eyebrow">Architecture</div>
+    <h2>How the system fits together</h2>
+    <div class="grid-2">
+      <div class="card">
+        <strong>Frontend Studio</strong>
+        <ul class="clean">
+          <li>`useCanvas` — Fabric drawing + resize-to-fill</li>
+          <li>`useVoice` — continuous mic dictation</li>
+          <li>`useGesture` — camera hand tracking</li>
+          <li>`dictation-draw` — speech → shapes/text</li>
+          <li>`ai-service` — calls `/api/refine`</li>
+        </ul>
+      </div>
+      <div class="card">
+        <strong>Backend & Data</strong>
+        <ul class="clean">
+          <li>`/api/refine` — Gemini multimodal analysis</li>
+          <li>Env-based `GEMINI_API_KEY`</li>
+          <li>Browser `localStorage` history</li>
+          <li>Client-side PNG export</li>
+          <li>No auth / no cloud sync (by design for MVP)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px;">
+      <strong>Input loop</strong>
+      <p>Brush / Voice / Gesture → Canvas state → Optional Gemini refinement → Apply steps → Compare / Save / Export</p>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>11 / 14</span></div>
+  </section>
+
+  <!-- 12. Market context -->
+  <section class="slide">
+    <div class="eyebrow">Market Context</div>
+    <h2>Does something like this exist?</h2>
+    <div class="grid-2">
+      <div class="card">
+        <strong>Related work</strong>
+        <ul class="clean">
+          <li>Krea Voice Mode — talk while drawing</li>
+          <li>TalkSketch — research on sketch + speech ideation</li>
+          <li>AirCanvas demos — MediaPipe finger drawing</li>
+          <li>Hackathon boards — voice + sketch experiments</li>
+        </ul>
+      </div>
+      <div class="card">
+        <strong>ReDraw’s distinction</strong>
+        <ul class="clean">
+          <li>All modalities in one deployed web Studio</li>
+          <li>Dictate-to-draw shapes, not only prompts</li>
+          <li>Gesture drawing + AI refine side by side</li>
+          <li>Presentation-ready product packaging</li>
+        </ul>
+      </div>
+    </div>
+    <p class="lead">The category is emerging. ReDraw AI packages the multimodal loop as a usable site, not only a paper or prototype.</p>
+    <div class="footer"><span>ReDraw AI</span><span>12 / 14</span></div>
+  </section>
+
+  <!-- 13. Roadmap -->
+  <section class="slide">
+    <div class="eyebrow">Roadmap</div>
+    <h2>Where it can go next</h2>
+    <div class="grid-3">
+      <div class="card">
+        <strong>Mobile studio</strong>
+        <p>Touch drawing, responsive tool panels, pinch-zoom</p>
+      </div>
+      <div class="card">
+        <strong>Deeper AI</strong>
+        <p>True image regeneration / style transfer on the canvas</p>
+      </div>
+      <div class="card">
+        <strong>Collaboration</strong>
+        <p>Shared rooms, live cursors, multiplayer boards</p>
+      </div>
+      <div class="card">
+        <strong>Layers & shapes</strong>
+        <p>Layer system, geometry tools, text object editing</p>
+      </div>
+      <div class="card">
+        <strong>Accounts</strong>
+        <p>Cloud save, personal galleries, cross-device sync</p>
+      </div>
+      <div class="card">
+        <strong>AR mode</strong>
+        <p>Overlay drawing on the real world through camera</p>
+      </div>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>13 / 14</span></div>
+  </section>
+
+  <!-- 14. Close -->
+  <section class="slide title-slide">
+    <div class="eyebrow"><span class="brand-mark">R</span> Thank you</div>
+    <h1>Draw. Speak. Gesture. Refine.</h1>
+    <p class="lead">ReDraw AI is a multimodal creative whiteboard built with TypeScript, Next.js, Fabric.js, Web Speech, MediaPipe, and Gemini — live on Vercel.</p>
+    <div class="cta-url">Live demo: https://redraw-ai.vercel.app/studio</div>
+    <div style="margin-top:18px;">
+      <span class="pill">GitHub: tirthomahfuz/redraw-ai</span>
+      <span class="pill">Studio-first UX</span>
+      <span class="pill">Multimodal HCI</span>
+    </div>
+    <div class="footer"><span>ReDraw AI</span><span>14 / 14</span></div>
+  </section>
+
+</body>
+</html>
